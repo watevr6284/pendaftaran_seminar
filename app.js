@@ -140,6 +140,37 @@ async function apiDelete(ids) {
     { method: "DELETE", headers: { Authorization: "Bearer " + token } });
   cacheData = cacheData.filter((r) => !idSet.has(r.id));
 }
+async function apiUpdate(rec) {
+  if (!SUPA_MODE) {
+    const d = loadData(), i = d.findIndex((r) => r.id === rec.id);
+    if (i >= 0) d[i] = rec;
+    saveLocal(d); return rec;
+  }
+  const token = await supaToken();
+  if (!token) { const err = new Error("Sesi admin habis. Silakan login ulang."); err.status = 401; throw err; }
+  const payload = {
+    tahun: rec.tahun, semester: rec.semester, nim: rec.nim, nama: rec.nama,
+    kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
+  };
+  let saved;
+  try {
+    saved = await supaFetch("/rest/v1/" + SUPA_TABLE + "?id=eq." + encodeURIComponent(rec.id) + "&select=*", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer " + token, Prefer: "return=representation" },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    if (e.status === 409) {
+      const err = new Error("NIM ini sudah terdaftar pada periode yang sama.");
+      err.status = 409; throw err;
+    }
+    throw e;
+  }
+  const row = Array.isArray(saved) ? saved[0] : saved;
+  const i = cacheData.findIndex((r) => r.id === rec.id);
+  if (i >= 0 && row) cacheData[i] = row;
+  return row || rec;
+}
 async function supaSignIn(email, password) {
   const b = await supaFetch("/auth/v1/token?grant_type=password",
     { method: "POST", body: JSON.stringify({ email: email, password: password }) });
@@ -315,7 +346,7 @@ el.form.addEventListener("submit", async (e) => {
   try {
     const saved = await apiAdd(rec);
     lastRecord = saved; clearDraft();
-    showSuccess(saved); renderAdmin(); updateBadge();
+    showSuccess(saved); renderAdmin(); 
     toast("Pendaftaran berhasil disimpan.");
   } catch (err) {
     if (err.status === 409) setError("nim", err.message);
@@ -343,22 +374,20 @@ $("#btnReset").addEventListener("click", () => {
   el.nim.focus();
 });
 
-/* ---------- Tab ---------- */
-document.querySelectorAll(".tab").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => {
-      b.classList.toggle("active", b === btn); b.setAttribute("aria-selected", b === btn ? "true" : "false");
-    });
-    $("#tab-form").hidden = btn.dataset.tab !== "form";
-    $("#tab-admin").hidden = btn.dataset.tab !== "admin";
-    if (btn.dataset.tab === "admin") {
-      initData().then(() => { renderAdmin(); updateBadge(); updateAdminAuthUI(); })
-        .catch(() => toast("Tidak bisa memuat data. Periksa koneksi internet Anda."));
-    }
-    window.scrollTo({ top: 0 });
-  });
-});
-function updateBadge() { $("#badgeTotal").textContent = loadData().length; }
+/* ---------- Tampilan: publik hanya formulir, admin lewat tombol Admin ---------- */
+function setView(admin) {
+  $("#tab-form").hidden = admin;
+  $("#tab-admin").hidden = !admin;
+  $("#btnOpenAdmin").hidden = admin;
+  $("#btnBackToForm").hidden = !admin;
+  window.scrollTo({ top: 0 });
+  if (admin) {
+    initData().then(() => { renderAdmin(); updateAdminAuthUI(); })
+      .catch(() => toast("Tidak bisa memuat data. Periksa koneksi internet Anda."));
+  }
+}
+$("#btnOpenAdmin").addEventListener("click", () => setView(true));
+$("#btnBackToForm").addEventListener("click", () => setView(false));
 
 /* ---------- Admin: filter, tabel, ekspor ---------- */
 function filtered() {
@@ -378,7 +407,8 @@ function renderAdmin() {
     "<td>" + esc(r.tahun) + "<small>Semester " + esc(r.semester) + "</small></td>" +
     "<td>" + esc(r.nim) + "</td><td>" + esc(r.nama) + "</td><td>" + esc(r.kelas) + "</td>" +
     "<td>" + esc(r.hp) + "</td><td>" + esc(r.judul) + "</td><td>" + esc(r.dosen) + "</td>" +
-    '<td class="no-print"><button type="button" class="row-del" data-del="' + esc(r.id) + '">Hapus</button></td>' +
+    '<td class="no-print"><span class="row-actions"><button type="button" class="row-edit" data-edit="' + esc(r.id) + '">Edit</button>' +
+    '<button type="button" class="row-del" data-del="' + esc(r.id) + '">Hapus</button></span></td>' +
     "</tr>").join("");
   $("#emptyState").hidden = rows.length > 0;
   if (!rows.length) {
@@ -397,10 +427,16 @@ function renderAdmin() {
     " (" + rows.length + " pendaftar)";
 }
 $("#tbody").addEventListener("click", async (e) => {
+  const editBtn = e.target.closest("[data-edit]");
+  if (editBtn) {
+    const rec = loadData().find((r) => r.id === editBtn.dataset.edit);
+    if (rec) openEdit(rec);
+    return;
+  }
   const btn = e.target.closest("[data-del]"); if (!btn) return;
   const target = loadData().find((r) => r.id === btn.dataset.del);
   if (!target || !confirm("Hapus pendaftaran " + target.nama + " (" + target.kode + ")?")) return;
-  try { await apiDelete([target.id]); renderAdmin(); updateBadge(); toast("Data dihapus."); }
+  try { await apiDelete([target.id]); renderAdmin(); toast("Data dihapus."); }
   catch (err) { toast(err.message || "Gagal menghapus data."); }
 });
 [el.fTahun, el.fSemester, el.fDosen, el.search].forEach((n) =>
@@ -412,7 +448,7 @@ $("#btnClearFiltered").addEventListener("click", async () => {
   if (!confirm("Hapus " + rows.length + " data sesuai filter saat ini? Tindakan ini tidak bisa dibatalkan.")) return;
   try {
     await apiDelete(rows.map((r) => r.id));
-    renderAdmin(); updateBadge(); toast(rows.length + " data dihapus.");
+    renderAdmin(); toast(rows.length + " data dihapus.");
   } catch (err) { toast(err.message || "Gagal menghapus data."); }
 });
 $("#btnPrint").addEventListener("click", () => {
@@ -446,6 +482,147 @@ $("#btnExport").addEventListener("click", () => {
 [el.tahun, el.semester].forEach((n) => n.addEventListener("change", () => { updateTitle(); savePref(); }));
 el.form.addEventListener("input", saveDraft);
 
+/* ---------- Edit pendaftaran (khusus admin) ---------- */
+let editingId = null;
+function openEdit(r) {
+  editingId = r.id;
+  const set = (id, v) => { document.getElementById(id).value = v == null ? "" : v; };
+  set("editTahun", r.tahun); set("editSemester", r.semester);
+  set("editNim", r.nim); set("editNama", r.nama);
+  set("editKelas", r.kelas); set("editHp", r.hp);
+  set("editJudul", r.judul); set("editDosen", r.dosen);
+  ["editTahun", "editSemester", "editNim", "editNama", "editKelas", "editHp", "editJudul", "editDosen"]
+    .forEach((id) => setError(id, ""));
+  $("#editKode").textContent = r.kode || "";
+  $("#editBox").hidden = false;
+  $("#editBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#editNama").focus();
+}
+function closeEdit() { editingId = null; $("#editBox").hidden = true; }
+function validateEdit() {
+  let ok = true, first = null;
+  const v = (id) => document.getElementById(id).value;
+  const check = (id, msg) => { if (!setError(id, msg)) { ok = false; first = first || id; } };
+  check("editNim", /^[A-Za-z0-9.\-]{5,20}$/.test(v("editNim").trim()) ? "" : "Isi NIM dengan benar (5–20 karakter).");
+  check("editNama", v("editNama").trim().length >= 3 ? "" : "Isi nama lengkap.");
+  check("editKelas", v("editKelas").trim().length >= 2 ? "" : "Isi kelas.");
+  check("editHp", isValidHp(v("editHp")) ? "" : "Nomor HP tidak valid.");
+  check("editJudul", v("editJudul").trim().length >= 10 ? "" : "Judul minimal 10 karakter.");
+  check("editDosen", v("editDosen") ? "" : "Pilih dosen pembimbing.");
+  if (first) document.getElementById(first).focus();
+  return ok;
+}
+$("#btnEditCancel").addEventListener("click", closeEdit);
+$("#btnEditSave").addEventListener("click", async () => {
+  if (!editingId) return;
+  if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu."); return; }
+  if (!validateEdit()) { toast("Periksa isian yang ditandai."); return; }
+  const orig = loadData().find((r) => r.id === editingId);
+  if (!orig) { closeEdit(); return; }
+  const rec = Object.assign({}, orig, {
+    tahun: $("#editTahun").value, semester: $("#editSemester").value,
+    nim: $("#editNim").value.trim(), nama: $("#editNama").value.trim(),
+    kelas: $("#editKelas").value.trim(), hp: normalizeHp($("#editHp").value),
+    judul: $("#editJudul").value.trim(), dosen: $("#editDosen").value
+  });
+  const dupe = loadData().find((r) => r.id !== rec.id &&
+    r.nim.toLowerCase() === rec.nim.toLowerCase() &&
+    r.tahun === rec.tahun && r.semester === rec.semester);
+  if (dupe) { setError("editNim", "NIM ini sudah dipakai pendaftaran lain pada periode yang sama."); return; }
+  const btn = $("#btnEditSave"); btn.disabled = true;
+  try {
+    await apiUpdate(rec);
+    closeEdit(); renderAdmin();
+    toast("Perubahan disimpan.");
+  } catch (err) {
+    if (err.status === 409) setError("editNim", err.message);
+    toast(err.status === 409 ? err.message : (err.message || "Gagal menyimpan perubahan."));
+  } finally { btn.disabled = false; }
+});
+
+/* ---------- Import CSV (khusus admin) ---------- */
+function parseCsv(text) {
+  text = String(text || "").replace(/^\uFEFF/, "");
+  const firstLine = text.split(/\r?\n/)[0] || "";
+  const delim = firstLine.includes(";") ? ";" : ",";
+  const rows = []; let row = [], cur = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delim) { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+}
+function parseWaktuId(s) {
+  const bln = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6, agu: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11 };
+  const m = String(s || "").match(/(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})(?:\s+(\d{1,2})[.:](\d{2}))?/);
+  if (m) {
+    const mi = bln[m[2].toLowerCase().slice(0, 3)];
+    if (mi !== undefined) return new Date(+m[3], mi, +m[1], +(m[4] || 0), +(m[5] || 0));
+  }
+  const t = Date.parse(s);
+  return isNaN(t) ? null : new Date(t);
+}
+const HEADER_MAP = {
+  tahunakademik: "tahun", tahun: "tahun", semester: "semester", nim: "nim",
+  namalengkap: "nama", nama: "nama", kelas: "kelas",
+  nohp: "hp", hp: "hp", telepon: "hp",
+  judullaporanpkl: "judul", judul: "judul", judulpkl: "judul",
+  dosenpembimbing: "dosen", dosen: "dosen", kode: "kode",
+  waktudaftar: "waktu", waktu: "waktu"
+};
+$("#importFile").addEventListener("change", async (e) => {
+  const input = e.target, file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu untuk import."); return; }
+    const rows = parseCsv(await file.text());
+    if (rows.length < 2) { toast("File CSV kosong atau tidak terbaca."); return; }
+    const headers = rows[0].map((h) =>
+      HEADER_MAP[String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "")] || null);
+    const required = ["tahun", "semester", "nim", "nama", "kelas", "hp", "judul", "dosen"];
+    const missing = required.filter((f) => !headers.includes(f));
+    if (missing.length) {
+      toast("Kolom CSV tidak lengkap (hilang: " + missing.join(", ") + "). Gunakan file hasil Ekspor CSV.");
+      return;
+    }
+    const pick = (row, f) => {
+      const i = headers.indexOf(f);
+      return i >= 0 ? String(row[i] || "").trim() : "";
+    };
+    const seen = new Set(loadData().map((r) =>
+      r.nim.toLowerCase() + "|" + r.tahun + "|" + r.semester));
+    let ok = 0, skip = 0;
+    for (const row of rows.slice(1)) {
+      const d = {}; required.forEach((f) => { d[f] = pick(row, f); });
+      const key = d.nim.toLowerCase() + "|" + d.tahun + "|" + d.semester;
+      const valid = required.every((f) => d[f]) &&
+        /^\d{4}\/\d{4}$/.test(d.tahun) &&
+        (d.semester === "Ganjil" || d.semester === "Genap") &&
+        isValidHp(d.hp) && d.judul.length >= 10 && d.nama.length >= 3;
+      if (!valid || seen.has(key)) { skip++; continue; }
+      const wt = parseWaktuId(pick(row, "waktu"));
+      const rec = {
+        id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        kode: makeKode(d.tahun),
+        waktu: wt ? wt.toISOString() : new Date().toISOString(),
+        tahun: d.tahun, semester: d.semester, nim: d.nim, nama: d.nama,
+        kelas: d.kelas, hp: normalizeHp(d.hp), judul: d.judul, dosen: d.dosen
+      };
+      try { await apiAdd(rec); seen.add(key); ok++; }
+      catch (err) { skip++; }
+    }
+    renderAdmin();
+    toast("Import selesai: " + ok + " berhasil, " + skip + " dilewati (duplikat / data tidak valid).");
+  } finally { input.value = ""; }
+});
+
 /* ---------- Login admin (mode Supabase) ---------- */
 $("#btnAdminLogin").addEventListener("click", async () => {
   const email = $("#adminEmail").value.trim(), pw = $("#adminPassword").value;
@@ -455,14 +632,15 @@ $("#btnAdminLogin").addEventListener("click", async () => {
     await supaSignIn(email, pw);
     $("#adminPassword").value = "";
     await initData();
-    updateAdminAuthUI(); renderAdmin(); updateBadge();
+    updateAdminAuthUI(); renderAdmin(); 
     toast("Login admin berhasil.");
   } catch (err) { toast("Login gagal. Periksa kembali email/password admin."); }
   finally { btn.disabled = false; }
 });
 $("#btnAdminLogout").addEventListener("click", async () => {
   await supaSignOut();
-  updateAdminAuthUI(); renderAdmin(); updateBadge();
+  updateAdminAuthUI(); renderAdmin();
+  setView(false);
   toast("Anda sudah keluar dari akun admin.");
 });
 ["adminEmail", "adminPassword"].forEach((id) => {
@@ -474,6 +652,8 @@ $("#btnAdminLogout").addEventListener("click", async () => {
 /* ---------- Mulai ---------- */
 initPeriod();
 loadDraft();
+fillYears($("#editTahun"), false);
+fillDosen($("#editDosen"), false);
 const storageNote = $("#storageNote");
 if (storageNote) {
   storageNote.textContent = SUPA_MODE
@@ -481,7 +661,7 @@ if (storageNote) {
     : "Mode lokal: data hanya tersimpan di browser ini. Isi supabase-config.js agar data terpusat di Supabase.";
 }
 updateAdminAuthUI();
-initData().then(() => { updateBadge(); renderAdmin(); updateAdminAuthUI(); })
+initData().then(() => { renderAdmin(); updateAdminAuthUI(); })
   .catch(() => {
     renderAdmin();
     if (SUPA_MODE) toast("Tidak bisa terhubung ke Supabase. Periksa koneksi/config Anda.");

@@ -18,9 +18,9 @@
       <small>Politeknik Negeri Balikpapan</small>
     </div>
   </div>
-  <nav class="tabs" role="tablist" aria-label="Menu">
-    <button type="button" role="tab" class="tab active" data-tab="form" aria-selected="true">Formulir</button>
-    <button type="button" role="tab" class="tab" data-tab="admin" aria-selected="false">Data Pendaftar <span class="badge" id="badgeTotal">0</span></button>
+  <nav class="tabs">
+    <button type="button" class="tab" id="btnOpenAdmin">Admin</button>
+    <button type="button" class="tab" id="btnBackToForm" hidden>← Formulir pendaftaran</button>
   </nav>
 </header>
 
@@ -177,10 +177,69 @@
       </div>
 
       <div class="actions-row no-print" style="margin-top:14px">
+        <label class="btn ghost" for="importFile">Import CSV</label>
+        <input type="file" id="importFile" accept=".csv,text/csv" hidden>
         <button type="button" class="btn primary" id="btnExport">Ekspor CSV (sesuai filter)</button>
         <button type="button" class="btn ghost" id="btnPrint">Cetak</button>
         <span class="spacer"></span>
         <button type="button" class="btn danger-ghost" id="btnClearFiltered">Hapus data sesuai filter</button>
+      </div>
+
+      <div id="editBox" class="edit-box no-print" hidden>
+        <h3>Edit pendaftaran <span id="editKode" class="kode"></span></h3>
+        <div class="grid-2">
+          <label class="field">
+            <span>Tahun Akademik <b class="req">*</b></span>
+            <select id="editTahun"></select>
+            <small class="error" data-error-for="editTahun"></small>
+          </label>
+          <label class="field">
+            <span>Semester <b class="req">*</b></span>
+            <select id="editSemester">
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+            <small class="error" data-error-for="editSemester"></small>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>NIM <b class="req">*</b></span>
+            <input id="editNim" autocomplete="off">
+            <small class="error" data-error-for="editNim"></small>
+          </label>
+          <label class="field">
+            <span>Nama Lengkap <b class="req">*</b></span>
+            <input id="editNama" autocomplete="off">
+            <small class="error" data-error-for="editNama"></small>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Kelas <b class="req">*</b></span>
+            <input id="editKelas" autocomplete="off">
+            <small class="error" data-error-for="editKelas"></small>
+          </label>
+          <label class="field">
+            <span>No. HP <b class="req">*</b></span>
+            <input id="editHp" type="tel" autocomplete="off">
+            <small class="error" data-error-for="editHp"></small>
+          </label>
+        </div>
+        <label class="field">
+          <span>Judul Laporan PKL <b class="req">*</b></span>
+          <textarea id="editJudul" rows="3"></textarea>
+          <small class="error" data-error-for="editJudul"></small>
+        </label>
+        <label class="field">
+          <span>Dosen Pembimbing <b class="req">*</b></span>
+          <select id="editDosen"></select>
+          <small class="error" data-error-for="editDosen"></small>
+        </label>
+        <div class="actions-row" style="margin-top:12px">
+          <button type="button" class="btn ghost" id="btnEditCancel">Batal</button>
+          <button type="button" class="btn primary" id="btnEditSave">Simpan perubahan</button>
+        </div>
       </div>
 
       <div class="table-wrap" id="printArea">

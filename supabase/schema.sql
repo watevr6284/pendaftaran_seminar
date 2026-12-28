@@ -53,3 +53,20 @@ create policy "admin_bisa_hapus"
   for delete
   to authenticated
   using (true);
+
+-- Admin yang login: boleh mengubah data (edit pendaftaran).
+drop policy if exists "admin_bisa_ubah" on public.pendaftaran_seminar_pkl;
+create policy "admin_bisa_ubah"
+  on public.pendaftaran_seminar_pkl
+  for update
+  to authenticated
+  using (true)
+  with check (true);
+
+-- Admin yang login: boleh menambah data (import CSV dari panel admin).
+drop policy if exists "admin_bisa_tambah" on public.pendaftaran_seminar_pkl;
+create policy "admin_bisa_tambah"
+  on public.pendaftaran_seminar_pkl
+  for insert
+  to authenticated
+  with check (true);

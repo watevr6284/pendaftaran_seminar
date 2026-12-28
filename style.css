@@ -85,6 +85,13 @@ td small{color:var(--muted);display:block}
 .admin-auth-fields{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
 .admin-auth-fields input{width:210px}
 #adminUserBox{justify-content:space-between}
+.edit-box{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:#f8fafc}
+.edit-box[hidden]{display:none}
+.edit-box h3{margin:0 0 12px;font-size:15px}
+label.btn{cursor:pointer;display:inline-block}
+.row-edit{border:0;background:none;color:var(--primary);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;padding:0}
+.row-edit:hover{text-decoration:underline}
+.row-actions{display:flex;gap:10px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:50;background:#0f172a;color:#fff;
   padding:12px 20px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:90vw;text-align:center}
 .print-title{display:none}
