@@ -92,6 +92,16 @@ label.btn{cursor:pointer;display:inline-block}
 .row-edit{border:0;background:none;color:var(--primary);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;padding:0}
 .row-edit:hover{text-decoration:underline}
 .row-actions{display:flex;gap:10px}
+[hidden]{display:none!important}
+.admin-link{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;text-decoration:underline;padding:0}
+.admin-link:hover{color:var(--primary)}
+.gate-dialog{border:0;border-radius:14px;padding:0;width:min(420px,92vw);box-shadow:0 20px 50px rgba(15,23,42,.35)}
+.gate-dialog::backdrop{background:rgba(15,23,42,.55)}
+.gate-inner{padding:22px}
+.gate-inner h3{margin:0 0 6px;font-size:18px}
+.gate-inner .hint{margin:0 0 14px}
+.gate-inner .field{margin-bottom:12px}
+.gate-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:50;background:#0f172a;color:#fff;
   padding:12px 20px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:90vw;text-align:center}
 .print-title{display:none}

@@ -19,7 +19,6 @@
     </div>
   </div>
   <nav class="tabs">
-    <button type="button" class="tab" id="btnOpenAdmin">Admin</button>
     <button type="button" class="tab" id="btnBackToForm" hidden>← Formulir pendaftaran</button>
   </nav>
 </header>
@@ -152,6 +151,21 @@
         <p class="hint">Masuk sebagai <b id="adminEmailLabel"></b></p>
         <button type="button" class="btn ghost" id="btnAdminLogout">Keluar</button>
       </div>
+      <div id="localLoginBox" class="admin-auth no-print" hidden>
+        <div>
+          <h3 id="localLoginTitle">Login admin</h3>
+          <p class="hint" id="localLoginHint">Panel data pendaftar hanya untuk admin. Masukkan password admin untuk membuka.</p>
+        </div>
+        <div class="admin-auth-fields">
+          <input id="localPassword" type="password" autocomplete="current-password" placeholder="Password admin">
+          <input id="localPasswordConfirm" type="password" autocomplete="new-password" placeholder="Ulangi password" hidden>
+          <button type="button" class="btn primary" id="btnLocalLogin">Masuk</button>
+        </div>
+      </div>
+      <div id="localAdminBox" class="admin-auth no-print" hidden>
+        <p class="hint">Mode admin lokal aktif — data hanya tersimpan di browser ini.</p>
+        <button type="button" class="btn ghost" id="btnLocalLogout">Keluar</button>
+      </div>
 
       <div class="filters no-print">
         <label class="field">
@@ -258,8 +272,31 @@
     </div>
   </section>
 
-  <p class="app-foot">Formulir ini dibuat dalam Politeknik Negeri Balikpapan.</p>
+  <p class="app-foot">Formulir ini dibuat dalam Politeknik Negeri Balikpapan. · <button type="button" class="admin-link" id="btnOpenAdmin">Admin</button></p>
 </main>
+
+<dialog id="adminGate" class="gate-dialog">
+  <div class="gate-inner">
+    <h3 id="gateTitle">Login admin</h3>
+    <p class="hint" id="gateHint">Panel data pendaftar hanya untuk admin.</p>
+    <label class="field" id="gateEmailWrap">
+      <span>Email admin</span>
+      <input id="gateEmail" type="email" autocomplete="username" placeholder="email admin">
+    </label>
+    <label class="field">
+      <span>Password</span>
+      <input id="gatePassword" type="password" autocomplete="current-password" placeholder="password admin">
+    </label>
+    <label class="field" id="gateConfirmWrap" hidden>
+      <span>Ulangi password</span>
+      <input id="gateConfirm" type="password" autocomplete="new-password" placeholder="ulangi password">
+    </label>
+    <div class="gate-actions">
+      <button type="button" class="btn ghost" id="btnGateCancel">Batal</button>
+      <button type="button" class="btn primary" id="btnGateSubmit">Masuk</button>
+    </div>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="supabase-config.js"></script>

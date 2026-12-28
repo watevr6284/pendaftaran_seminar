@@ -51,6 +51,9 @@ const SUPA_TABLE = "pendaftaran_seminar_pkl";
 const SESSION_KEY = "seminarPkl.supaSession.v1";
 let cacheData = [];
 let supaSession = null;
+let adminUnlocked = false; // mode lokal: panel admin terkunci sampai password benar
+const LOCAL_HASH_KEY = "seminarPkl.adminHash.v1";
+const LOCAL_HASH_CFG = String(SUPA_CFG.adminPasswordHash || "").trim().toLowerCase();
 try { supaSession = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { supaSession = null; }
 function loadData() {
   if (SUPA_MODE) return cacheData.slice();
@@ -132,6 +135,7 @@ async function apiAdd(rec) {
 }
 async function apiDelete(ids) {
   const idSet = new Set(ids);
+  if (!SUPA_MODE && !adminUnlocked) { const err = new Error("Login admin terlebih dahulu."); err.status = 401; throw err; }
   if (!SUPA_MODE) { saveLocal(loadData().filter((r) => !idSet.has(r.id))); return; }
   const token = await supaToken();
   if (!token) { const err = new Error("Sesi admin habis. Silakan login ulang."); err.status = 401; throw err; }
@@ -141,6 +145,7 @@ async function apiDelete(ids) {
   cacheData = cacheData.filter((r) => !idSet.has(r.id));
 }
 async function apiUpdate(rec) {
+  if (!SUPA_MODE && !adminUnlocked) { const err = new Error("Login admin terlebih dahulu."); err.status = 401; throw err; }
   if (!SUPA_MODE) {
     const d = loadData(), i = d.findIndex((r) => r.id === rec.id);
     if (i >= 0) d[i] = rec;
@@ -188,13 +193,109 @@ async function supaSignOut() {
     catch (e) { /* abaikan */ }
   }
 }
+function canAccessAdmin() { return SUPA_MODE ? isLoggedIn() : adminUnlocked; }
+function localAdminHash() {
+  return LOCAL_HASH_CFG || localStorage.getItem(LOCAL_HASH_KEY) || "";
+}
+function localNeedSetup() { return !SUPA_MODE && !localAdminHash(); }
+function sha256HexSync(str) {
+  const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
+  const maxWord = Math.pow(2, 32);
+  const primes = [];
+  const isComposite = {};
+  for (let candidate = 2; primes.length < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      primes.push(candidate);
+    }
+  }
+  const H = primes.slice(0, 8).map((p) => (Math.pow(p, 0.5) * maxWord) | 0);
+  const K = primes.map((p) => (Math.pow(p, 1 / 3) * maxWord) | 0);
+  const bytes = Array.from(new TextEncoder().encode(str));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+  const words = [];
+  for (let i = 0; i < bytes.length; i++) words[i >> 2] |= bytes[i] << ((3 - i) % 4) * 8;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      let wi;
+      if (i < 16) wi = w[i];
+      else {
+        const w15 = w[i - 15], w2 = w[i - 2];
+        wi = (w[i - 16] +
+          (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+          w[i - 7] +
+          (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0;
+        w[i] = wi;
+      }
+      const sum1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + sum1 + ch + K[i] + wi) | 0;
+      const sum2 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (sum2 + maj) | 0;
+      h = g; g = f; f = e; e = (d + temp1) | 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+async function sha256Hex(str) {
+  if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return sha256HexSync(str);
+}
+async function localAdminAuth(pw, pw2) {
+  if (!pw) { toast("Isi password admin."); return false; }
+  if (localNeedSetup()) {
+    if (pw.length < 6) { toast("Password minimal 6 karakter."); return false; }
+    if (pw !== pw2) { toast("Konfirmasi password tidak sama."); return false; }
+    localStorage.setItem(LOCAL_HASH_KEY, await sha256Hex(pw));
+    toast("Password admin dibuat untuk browser ini.");
+  } else if ((await sha256Hex(pw)) !== localAdminHash()) {
+    toast("Password admin salah."); return false;
+  }
+  adminUnlocked = true;
+  ["gatePassword", "gateConfirm", "localPassword", "localPasswordConfirm"].forEach((id) => {
+    const elx = document.getElementById(id); if (elx) elx.value = "";
+  });
+  updateAdminAuthUI();
+  return true;
+}
 function updateAdminAuthUI() {
   const loginBox = $("#adminLoginBox"), userBox = $("#adminUserBox");
-  if (!loginBox || !userBox) return;
-  if (!SUPA_MODE) { loginBox.hidden = true; userBox.hidden = true; return; }
-  loginBox.hidden = isLoggedIn();
-  userBox.hidden = !isLoggedIn();
-  if (isLoggedIn()) $("#adminEmailLabel").textContent = supaSession.email || "Admin";
+  const localLoginBox = $("#localLoginBox"), localAdminBox = $("#localAdminBox");
+  if (SUPA_MODE) {
+    if (localLoginBox) localLoginBox.hidden = true;
+    if (localAdminBox) localAdminBox.hidden = true;
+    if (!loginBox || !userBox) return;
+    loginBox.hidden = isLoggedIn();
+    userBox.hidden = !isLoggedIn();
+    if (isLoggedIn()) $("#adminEmailLabel").textContent = supaSession.email || "Admin";
+    return;
+  }
+  if (loginBox) loginBox.hidden = true;
+  if (userBox) userBox.hidden = true;
+  if (!localLoginBox || !localAdminBox) return;
+  localLoginBox.hidden = adminUnlocked;
+  localAdminBox.hidden = !adminUnlocked;
+  if (!adminUnlocked) {
+    const setup = localNeedSetup();
+    $("#localLoginTitle").textContent = setup ? "Buat password admin" : "Login admin";
+    $("#localLoginHint").textContent = setup
+      ? "Pertama kali membuka panel admin: buat password admin untuk browser ini (minimal 6 karakter)."
+      : "Panel data pendaftar hanya untuk admin. Masukkan password admin untuk membuka.";
+    $("#localPasswordConfirm").hidden = !setup;
+    $("#btnLocalLogin").textContent = setup ? "Buat & masuk" : "Masuk";
+  }
 }
 let toastTimer = null;
 function toast(msg) {
@@ -376,6 +477,7 @@ $("#btnReset").addEventListener("click", () => {
 
 /* ---------- Tampilan: publik hanya formulir, admin lewat tombol Admin ---------- */
 function setView(admin) {
+  if (admin && !canAccessAdmin()) { openGate(); return; }
   $("#tab-form").hidden = admin;
   $("#tab-admin").hidden = !admin;
   $("#btnOpenAdmin").hidden = admin;
@@ -386,11 +488,15 @@ function setView(admin) {
       .catch(() => toast("Tidak bisa memuat data. Periksa koneksi internet Anda."));
   }
 }
-$("#btnOpenAdmin").addEventListener("click", () => setView(true));
+$("#btnOpenAdmin").addEventListener("click", () => {
+  if (canAccessAdmin()) setView(true);
+  else openGate();
+});
 $("#btnBackToForm").addEventListener("click", () => setView(false));
 
 /* ---------- Admin: filter, tabel, ekspor ---------- */
 function filtered() {
+  if (!canAccessAdmin()) return [];
   const t = el.fTahun.value, s = el.fSemester.value, d = el.fDosen.value;
   const q = el.search.value.trim().toLowerCase();
   return loadData().filter((r) =>
@@ -412,7 +518,7 @@ function renderAdmin() {
     "</tr>").join("");
   $("#emptyState").hidden = rows.length > 0;
   if (!rows.length) {
-    $("#emptyState").textContent = (SUPA_MODE && !isLoggedIn())
+    $("#emptyState").textContent = (!canAccessAdmin())
       ? "Login sebagai admin untuk melihat data pendaftar."
       : "Belum ada pendaftar pada filter ini.";
   }
@@ -452,7 +558,7 @@ $("#btnClearFiltered").addEventListener("click", async () => {
   } catch (err) { toast(err.message || "Gagal menghapus data."); }
 });
 $("#btnPrint").addEventListener("click", () => {
-  if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu."); return; }
+  if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   window.print();
 });
 
@@ -461,7 +567,7 @@ function csvCell(v) {
   return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 $("#btnExport").addEventListener("click", () => {
-  if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu."); return; }
+  if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   const rows = filtered();
   if (!rows.length) { toast("Tidak ada data untuk diekspor."); return; }
   const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
@@ -515,7 +621,7 @@ function validateEdit() {
 $("#btnEditCancel").addEventListener("click", closeEdit);
 $("#btnEditSave").addEventListener("click", async () => {
   if (!editingId) return;
-  if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu."); return; }
+  if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   if (!validateEdit()) { toast("Periksa isian yang ditandai."); return; }
   const orig = loadData().find((r) => r.id === editingId);
   if (!orig) { closeEdit(); return; }
@@ -581,7 +687,7 @@ $("#importFile").addEventListener("change", async (e) => {
   const input = e.target, file = input.files && input.files[0];
   if (!file) return;
   try {
-    if (SUPA_MODE && !isLoggedIn()) { toast("Login admin terlebih dahulu untuk import."); return; }
+    if (!canAccessAdmin()) { toast("Login admin terlebih dahulu untuk import."); return; }
     const rows = parseCsv(await file.text());
     if (rows.length < 2) { toast("File CSV kosong atau tidak terbaca."); return; }
     const headers = rows[0].map((h) =>
@@ -623,6 +729,77 @@ $("#importFile").addEventListener("change", async (e) => {
   } finally { input.value = ""; }
 });
 
+/* ---------- Gerbang login admin (dialog, tampil sebelum panel dibuka) ---------- */
+function openGate() {
+  const d = $("#adminGate");
+  if (!d || d.open) return;
+  if (SUPA_MODE) {
+    $("#gateTitle").textContent = "Login admin";
+    $("#gateHint").textContent =
+      "Panel data pendaftar hanya untuk admin. Formulir pendaftaran di halaman ini bisa diisi siapa saja tanpa login.";
+    $("#gateEmailWrap").hidden = false;
+    $("#gateConfirmWrap").hidden = true;
+    $("#btnGateSubmit").textContent = "Masuk";
+  } else {
+    const setup = localNeedSetup();
+    $("#gateTitle").textContent = setup ? "Buat password admin" : "Login admin";
+    $("#gateHint").textContent = setup
+      ? "Pertama kali membuka panel admin: buat password admin untuk browser ini (minimal 6 karakter)."
+      : "Panel data pendaftar hanya untuk admin. Masukkan password admin untuk membuka.";
+    $("#gateEmailWrap").hidden = true;
+    $("#gateConfirmWrap").hidden = !setup;
+    $("#btnGateSubmit").textContent = setup ? "Buat & masuk" : "Masuk";
+  }
+  $("#gatePassword").value = "";
+  $("#gateConfirm").value = "";
+  d.showModal();
+  (SUPA_MODE ? $("#gateEmail") : $("#gatePassword")).focus();
+}
+$("#btnGateCancel").addEventListener("click", () => $("#adminGate").close());
+$("#btnGateSubmit").addEventListener("click", async () => {
+  const btn = $("#btnGateSubmit"); btn.disabled = true;
+  try {
+    if (SUPA_MODE) {
+      const email = $("#gateEmail").value.trim(), pw = $("#gatePassword").value;
+      if (!email || !pw) { toast("Isi email dan password admin."); return; }
+      await supaSignIn(email, pw);
+      $("#gatePassword").value = "";
+      toast("Login admin berhasil.");
+    } else {
+      if (!(await localAdminAuth($("#gatePassword").value, $("#gateConfirm").value))) return;
+      toast("Login admin berhasil.");
+    }
+    $("#adminGate").close();
+    updateAdminAuthUI();
+    setView(true);
+  } catch (err) {
+    toast("Login gagal. Periksa kembali email/password admin.");
+  } finally { btn.disabled = false; }
+});
+["gateEmail", "gatePassword", "gateConfirm"].forEach((id) => {
+  document.getElementById(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("#btnGateSubmit").click(); }
+  });
+});
+$("#btnLocalLogin").addEventListener("click", async () => {
+  if (await localAdminAuth($("#localPassword").value, $("#localPasswordConfirm").value)) {
+    renderAdmin();
+    toast("Login admin berhasil.");
+  }
+});
+$("#btnLocalLogout").addEventListener("click", () => {
+  adminUnlocked = false;
+  updateAdminAuthUI();
+  renderAdmin();
+  setView(false);
+  toast("Anda sudah keluar dari mode admin.");
+});
+["localPassword", "localPasswordConfirm"].forEach((id) => {
+  document.getElementById(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("#btnLocalLogin").click(); }
+  });
+});
+
 /* ---------- Login admin (mode Supabase) ---------- */
 $("#btnAdminLogin").addEventListener("click", async () => {
   const email = $("#adminEmail").value.trim(), pw = $("#adminPassword").value;
@@ -658,7 +835,7 @@ const storageNote = $("#storageNote");
 if (storageNote) {
   storageNote.textContent = SUPA_MODE
     ? "Mode Supabase: pendaftaran tersimpan terpusat di cloud dan bisa diisi dari mana saja. Draft isian tetap tersimpan otomatis di perangkat ini."
-    : "Mode lokal: data hanya tersimpan di browser ini. Isi supabase-config.js agar data terpusat di Supabase.";
+    : "Mode lokal: data hanya tersimpan di browser ini dan panel admin terkunci password admin. Isi supabase-config.js agar data terpusat di Supabase.";
 }
 updateAdminAuthUI();
 initData().then(() => { renderAdmin(); updateAdminAuthUI(); })

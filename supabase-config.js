@@ -19,5 +19,9 @@
    ========================================================================== */
 window.SEMINAR_PKL_SUPABASE = {
   url: "https://dehcaqiniutoviemuyhs.supabase.co",
-  anonKey: "sb_publishable_WRuVSbBpVVz518nhvckQvg_3liA5cqd"
+  anonKey: "sb_publishable_WRuVSbBpVVz518nhvckQvg_3liA5cqd",
+  /* Password admin KHUSUS mode lokal (bila url/anonKey dikosongkan), SHA-256 hex.
+     Boleh dikosongkan: aplikasi meminta membuat password admin pada kunjungan
+     pertama ke panel admin di browser itu. */
+  adminPasswordHash: ""
 };
