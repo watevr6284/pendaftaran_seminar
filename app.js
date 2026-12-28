@@ -48,6 +48,7 @@ function esc(s) {
 const SUPA_CFG = window.SEMINAR_PKL_SUPABASE || {};
 const SUPA_MODE = !!(SUPA_CFG.url && SUPA_CFG.anonKey);
 const SUPA_TABLE = "pendaftaran_seminar_pkl";
+const USERNAME_DOMAIN = String(SUPA_CFG.usernameDomain || "poltekba.ac.id").replace(/^@/, "");
 const SESSION_KEY = "seminarPkl.supaSession.v1";
 let cacheData = [];
 let supaSession = null;
@@ -176,6 +177,11 @@ async function apiUpdate(rec) {
   if (i >= 0 && row) cacheData[i] = row;
   return row || rec;
 }
+function supaEmailFromUsername(v) {
+  const s = String(v || "").trim().toLowerCase();
+  if (!s || s.includes("@")) return s;
+  return s + "@" + USERNAME_DOMAIN;
+}
 async function supaSignIn(email, password) {
   const b = await supaFetch("/auth/v1/token?grant_type=password",
     { method: "POST", body: JSON.stringify({ email: email, password: password }) });
@@ -279,7 +285,7 @@ function updateAdminAuthUI() {
     if (!loginBox || !userBox) return;
     loginBox.hidden = isLoggedIn();
     userBox.hidden = !isLoggedIn();
-    if (isLoggedIn()) $("#adminEmailLabel").textContent = supaSession.email || "Admin";
+    if (isLoggedIn()) $("#adminEmailLabel").textContent = (supaSession.email || "Admin").split("@")[0];
     return;
   }
   if (loginBox) loginBox.hidden = true;
@@ -760,8 +766,8 @@ $("#btnGateSubmit").addEventListener("click", async () => {
   const btn = $("#btnGateSubmit"); btn.disabled = true;
   try {
     if (SUPA_MODE) {
-      const email = $("#gateEmail").value.trim(), pw = $("#gatePassword").value;
-      if (!email || !pw) { toast("Isi email dan password admin."); return; }
+      const email = supaEmailFromUsername($("#gateEmail").value), pw = $("#gatePassword").value;
+      if (!email || !pw) { toast("Isi username dan password admin."); return; }
       await supaSignIn(email, pw);
       $("#gatePassword").value = "";
       toast("Login admin berhasil.");
@@ -802,8 +808,8 @@ $("#btnLocalLogout").addEventListener("click", () => {
 
 /* ---------- Login admin (mode Supabase) ---------- */
 $("#btnAdminLogin").addEventListener("click", async () => {
-  const email = $("#adminEmail").value.trim(), pw = $("#adminPassword").value;
-  if (!email || !pw) { toast("Isi email dan password admin."); return; }
+  const email = supaEmailFromUsername($("#adminEmail").value), pw = $("#adminPassword").value;
+  if (!email || !pw) { toast("Isi username dan password admin."); return; }
   const btn = $("#btnAdminLogin"); btn.disabled = true;
   try {
     await supaSignIn(email, pw);

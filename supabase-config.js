@@ -23,5 +23,8 @@ window.SEMINAR_PKL_SUPABASE = {
   /* Password admin KHUSUS mode lokal (bila url/anonKey dikosongkan), SHA-256 hex.
      Boleh dikosongkan: aplikasi meminta membuat password admin pada kunjungan
      pertama ke panel admin di browser itu. */
+  /* Domain internal di balik username: login cukup ketik "admin",
+     aplikasi mengirimnya sebagai admin@poltekba.ac.id ke Supabase Auth. */
+  usernameDomain: "poltekba.ac.id",
   adminPasswordHash: ""
 };
