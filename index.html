@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendaftaran Seminar PKL — Politeknik Negeri Balikpapan</title>
+<meta name="description" content="Formulir pendaftaran Seminar Praktik Kerja Lapangan (PKL) dengan pilihan Tahun Akademik dan Semester.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🎓</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="brand">
+    <div class="mark">PKL</div>
+    <div>
+      <b>Pendaftaran Seminar PKL</b>
+      <small>Politeknik Negeri Balikpapan</small>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Menu">
+    <button type="button" role="tab" class="tab active" data-tab="form" aria-selected="true">Formulir</button>
+    <button type="button" role="tab" class="tab" data-tab="admin" aria-selected="false">Data Pendaftar <span class="badge" id="badgeTotal">0</span></button>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= FORMULIR ================= -->
+  <section id="tab-form" role="tabpanel">
+    <div class="form-head card">
+      <h1 id="formTitle">Pendaftaran Seminar PKL</h1>
+      <p>Silahkan lakukan pendaftaran Seminar PKL dan mengisi seluruh isian dengan benar. Terima kasih.</p>
+      <p class="note">* Menunjukkan pertanyaan yang wajib diisi</p>
+    </div>
+
+    <form id="regForm" novalidate>
+      <div class="card">
+        <div class="grid-2">
+          <label class="field">
+            <span>Tahun Akademik <b class="req">*</b></span>
+            <select id="tahunAkademik" required></select>
+            <small class="error" data-error-for="tahunAkademik"></small>
+          </label>
+          <label class="field">
+            <span>Semester <b class="req">*</b></span>
+            <select id="semester" required>
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+            <small class="error" data-error-for="semester"></small>
+          </label>
+        </div>
+        <p class="hint-block">Pilih tahun akademik &amp; semester — judul formulir di atas akan menyesuaikan otomatis.</p>
+      </div>
+
+      <div class="card">
+        <label class="field">
+          <span>NIM <b class="req">*</b></span>
+          <input id="nim" name="nim" inputmode="text" autocomplete="off" placeholder="cth. 6521001" required>
+          <small class="error" data-error-for="nim"></small>
+        </label>
+      </div>
+
+      <div class="card">
+        <label class="field">
+          <span>Nama Lengkap <b class="req">*</b></span>
+          <input id="nama" name="nama" autocomplete="name" placeholder="sesuai KTM / ijazah" required>
+          <small class="error" data-error-for="nama"></small>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="grid-2">
+          <label class="field">
+            <span>Kelas <b class="req">*</b></span>
+            <input id="kelas" name="kelas" autocomplete="off" placeholder="cth. 3 AB 1" required>
+            <small class="error" data-error-for="kelas"></small>
+          </label>
+          <label class="field">
+            <span>No. HP <b class="req">*</b></span>
+            <input id="hp" name="hp" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx (aktif WhatsApp)" required>
+            <small class="error" data-error-for="hp"></small>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="field">
+          <span>Judul Laporan Praktik Kerja Lapangan (PKL) <b class="req">*</b></span>
+          <small class="desc">Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>
+          Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i></small>
+          <textarea id="judul" name="judul" rows="3" placeholder="Tulis judul laporan PKL Anda…" required></textarea>
+          <small class="error" data-error-for="judul"></small>
+        </label>
+      </div>
+
+      <div class="card">
+        <label class="field">
+          <span>Dosen Pembimbing <b class="req">*</b></span>
+          <select id="dosen" name="dosen" required>
+            <option value="">Pilih dosen pembimbing…</option>
+          </select>
+          <small class="error" data-error-for="dosen"></small>
+        </label>
+      </div>
+
+      <div class="actions-row no-print">
+        <button type="button" class="btn ghost" id="btnReset">Kosongkan formulir</button>
+        <button type="submit" class="btn primary" id="btnSubmit">Kirim pendaftaran</button>
+      </div>
+      <p class="foot-note" id="storageNote">Draft tersimpan otomatis di perangkat ini. Kelola &amp; ekspor data pada tab <b>Data Pendaftar</b>.</p>
+    </form>
+
+    <!-- Sukses -->
+    <div id="successBox" class="card success" hidden>
+      <div class="success-icon">✓</div>
+      <h2>Pendaftaran diterima</h2>
+      <p id="successMsg">Terima kasih, data Anda sudah tersimpan.</p>
+      <dl class="summary" id="successSummary"></dl>
+      <div class="actions-row wrap-actions">
+        <button type="button" class="btn ghost" id="btnCopySummary">Salin ringkasan</button>
+        <button type="button" class="btn ghost" id="btnWa">Kirim via WhatsApp</button>
+        <button type="button" class="btn primary" id="btnAgain">Daftar lagi</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DATA PENDAFTAR (ADMIN) ================= -->
+  <section id="tab-admin" role="tabpanel" hidden>
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Data Pendaftar Seminar PKL</h2>
+          <p class="hint" id="adminSub">Semua tahun akademik</p>
+        </div>
+        <span class="stat-pill"><b id="statTotal">0</b> pendaftar</span>
+      </div>
+
+      <div id="adminLoginBox" class="admin-auth no-print" hidden>
+        <div>
+          <h3>Login admin</h3>
+          <p class="hint">Data pendaftar hanya bisa dilihat admin. Mahasiswa cukup mengisi formulir — tidak perlu login.</p>
+        </div>
+        <div class="admin-auth-fields">
+          <input id="adminEmail" type="email" autocomplete="username" placeholder="Email admin">
+          <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Password">
+          <button type="button" class="btn primary" id="btnAdminLogin">Masuk</button>
+        </div>
+      </div>
+      <div id="adminUserBox" class="admin-auth no-print" hidden>
+        <p class="hint">Masuk sebagai <b id="adminEmailLabel"></b></p>
+        <button type="button" class="btn ghost" id="btnAdminLogout">Keluar</button>
+      </div>
+
+      <div class="filters no-print">
+        <label class="field">
+          <span>Tahun Akademik</span>
+          <select id="filterTahun"><option value="">Semua tahun</option></select>
+        </label>
+        <label class="field">
+          <span>Semester</span>
+          <select id="filterSemester">
+            <option value="">Semua semester</option>
+            <option value="Ganjil">Ganjil</option>
+            <option value="Genap">Genap</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Dosen Pembimbing</span>
+          <select id="filterDosen"><option value="">Semua dosen</option></select>
+        </label>
+        <label class="field grow">
+          <span>Cari (NIM / nama / kelas / HP / judul)</span>
+          <input id="search" type="search" placeholder="Ketik kata kunci…">
+        </label>
+      </div>
+
+      <div class="actions-row no-print" style="margin-top:14px">
+        <button type="button" class="btn primary" id="btnExport">Ekspor CSV (sesuai filter)</button>
+        <button type="button" class="btn ghost" id="btnPrint">Cetak</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn danger-ghost" id="btnClearFiltered">Hapus data sesuai filter</button>
+      </div>
+
+      <div class="table-wrap" id="printArea">
+        <p class="print-title" id="printTitle"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>NIM</th><th>Nama Lengkap</th>
+              <th>Kelas</th><th>No. HP</th><th>Judul Laporan PKL</th><th>Dosen Pembimbing</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <p class="empty" id="emptyState">Belum ada pendaftar pada filter ini.</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="app-foot">Formulir ini dibuat dalam Politeknik Negeri Balikpapan.</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="supabase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
