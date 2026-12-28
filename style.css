@@ -10,8 +10,7 @@ body{margin:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI"
 .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
   padding:10px 20px;background:#FFFBEB;color:var(--ink);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:12px;margin-right:auto}
-.brand .mark{width:44px;height:44px;border-radius:10px;background:var(--primary);color:var(--accent-ink);
-  display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.5px}
+.brand-mark{width:48px;height:48px;object-fit:contain;display:block}
 .brand b{display:block;font-size:16px}.brand small{opacity:.75;font-size:12px}
 .tabs{display:flex;gap:6px}
 .tab{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:999px;

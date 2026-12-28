@@ -1,7 +1,7 @@
 {
-  "name": "Pendaftaran Seminar PKL — Politeknik Negeri Balikpapan",
-  "short_name": "SEMINAR PKL",
-  "description": "Formulir pendaftaran Seminar Praktik Kerja Lapangan (PKL) dengan pilihan Tahun Akademik dan Semester.",
+  "name": "PENDAFTARAN SEMINAR JURUSAN TEKNIK MESIN",
+  "short_name": "SEMINAR MESIN",
+  "description": "Pendaftaran Seminar Jurusan Teknik Mesin — Seminar PKL dan Seminar Proposal Tugas Akhir, dengan pilihan Tahun Akademik dan Semester.",
   "lang": "id",
   "start_url": ".",
   "scope": ".",
@@ -11,15 +11,15 @@
   "theme_color": "#F59E0B",
   "icons": [
     {
-      "src": "icon-512.png",
+      "src": "logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-192.png",
+      "src": "logo-kecil.webp",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/webp",
       "purpose": "any"
     }
   ]
