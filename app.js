@@ -481,6 +481,32 @@ $("#btnReset").addEventListener("click", () => {
   el.nim.focus();
 });
 
+/* ---------- PWA: tombol install + service worker ---------- */
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  const b = $("#btnInstall");
+  if (b && !window.matchMedia("(display-mode: standalone)").matches) b.hidden = false;
+});
+$("#btnInstall").addEventListener("click", async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice.catch(() => null);
+  deferredInstall = null;
+  $("#btnInstall").hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  const b = $("#btnInstall");
+  if (b) b.hidden = true;
+});
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => { /* abaikan */ });
+  });
+}
+
 /* ---------- Tampilan: publik hanya formulir, admin lewat tombol Admin ---------- */
 function setView(admin) {
   if (admin && !canAccessAdmin()) { openGate(); return; }
