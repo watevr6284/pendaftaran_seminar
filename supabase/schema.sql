@@ -70,3 +70,22 @@ create policy "admin_bisa_tambah"
   for insert
   to authenticated
   with check (true);
+
+-- ---------------------------------------------------------------------
+-- Migrasi: dua jenis pendaftaran (PKL & Seminar Proposal Tugas Akhir)
+-- pada tabel yang sama, dibedakan kolom jenis.
+-- ---------------------------------------------------------------------
+alter table public.pendaftaran_seminar_pkl
+  add column if not exists jenis text not null default 'PKL'
+  check (jenis in ('PKL', 'PROPOSAL_TA'));
+
+-- NIM yang sama boleh mendaftar PKL dan Proposal TA pada periode yang sama.
+do $$
+begin
+  alter table public.pendaftaran_seminar_pkl
+    drop constraint if exists pendaftaran_unik_periode;
+  alter table public.pendaftaran_seminar_pkl
+    add constraint pendaftaran_unik_periode unique (jenis, nim, tahun, semester);
+exception
+  when duplicate_object then null;
+end $$;

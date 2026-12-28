@@ -30,14 +30,34 @@
   </div>
   <nav class="tabs">
     <button type="button" class="tab" id="btnInstall" hidden>Install aplikasi</button>
-    <button type="button" class="tab" id="btnBackToForm" hidden>← Formulir pendaftaran</button>
+    <button type="button" class="tab" id="btnBackToForm" hidden>← Menu utama</button>
   </nav>
 </header>
 
 <main class="wrap">
 
+  <!-- ================= MENU UTAMA ================= -->
+  <section id="tab-menu" role="tabpanel">
+    <div class="form-head card">
+      <h1>Pendaftaran Seminar</h1>
+      <p>Silahkan pilih jenis seminar yang akan didaftarkan, kemudian lengkapi formulirnya dengan benar. Terima kasih.</p>
+    </div>
+    <div class="menu-grid">
+      <button type="button" class="menu-card" id="menuPkl">
+        <span class="menu-card-title">PENDAFTARAN SEMINAR PKL</span>
+        <span class="menu-card-desc">Untuk mahasiswa yang telah menyelesaikan Praktik Kerja Lapangan (PKL).</span>
+        <span class="menu-card-go">Isi formulir →</span>
+      </button>
+      <button type="button" class="menu-card alt" id="menuProposalTa">
+        <span class="menu-card-title">PENDAFTARAN SEMINAR PROPOSAL TUGAS AKHIR</span>
+        <span class="menu-card-desc">Untuk mahasiswa yang mengajukan seminar proposal Tugas Akhir.</span>
+        <span class="menu-card-go">Isi formulir →</span>
+      </button>
+    </div>
+  </section>
+
   <!-- ================= FORMULIR ================= -->
-  <section id="tab-form" role="tabpanel">
+  <section id="tab-form" role="tabpanel" hidden>
     <div class="form-head card">
       <h1 id="formTitle">Pendaftaran Seminar PKL</h1>
       <p>Silahkan lakukan pendaftaran Seminar PKL dan mengisi seluruh isian dengan benar. Terima kasih.</p>
@@ -97,8 +117,8 @@
 
       <div class="card">
         <label class="field">
-          <span>Judul Laporan Praktik Kerja Lapangan (PKL) <b class="req">*</b></span>
-          <small class="desc">Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>
+          <span><span id="judulLabel">Judul Laporan Praktik Kerja Lapangan (PKL)</span> <b class="req">*</b></span>
+          <small class="desc" id="judulDesc">Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>
           Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i></small>
           <textarea id="judul" name="judul" rows="3" placeholder="Tulis judul laporan PKL Anda…" required></textarea>
           <small class="error" data-error-for="judul"></small>
@@ -195,6 +215,14 @@
           <span>Dosen Pembimbing</span>
           <select id="filterDosen"><option value="">Semua dosen</option></select>
         </label>
+        <label class="field">
+          <span>Jenis Seminar</span>
+          <select id="filterJenis">
+            <option value="">Semua jenis</option>
+            <option value="PKL">Seminar PKL</option>
+            <option value="PROPOSAL_TA">Seminar Proposal TA</option>
+          </select>
+        </label>
         <label class="field grow">
           <span>Cari (NIM / nama / kelas / HP / judul)</span>
           <input id="search" type="search" placeholder="Ketik kata kunci…">
@@ -272,7 +300,7 @@
         <table>
           <thead>
             <tr>
-              <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>NIM</th><th>Nama Lengkap</th>
+              <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>Jenis</th><th>NIM</th><th>Nama Lengkap</th>
               <th>Kelas</th><th>No. HP</th><th>Judul Laporan PKL</th><th>Dosen Pembimbing</th><th class="no-print"></th>
             </tr>
           </thead>

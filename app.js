@@ -22,6 +22,14 @@ const TAHUN_AWAL = 2023, TAHUN_AKHIR = 2030; // menghasilkan 2023/2024 s.d. 2030
 const YEAR_OPTIONS = [];
 for (let y = TAHUN_AWAL; y <= TAHUN_AKHIR; y++) YEAR_OPTIONS.push(y + "/" + (y + 1));
 
+/* Jenis pendaftaran: PKL atau Seminar Proposal Tugas Akhir */
+const JENIS_LABEL = { PKL: "Seminar PKL", PROPOSAL_TA: "Seminar Proposal Tugas Akhir" };
+let currentJenis = "PKL";
+function jenisOf(r) { return r && r.jenis === "PROPOSAL_TA" ? "PROPOSAL_TA" : "PKL"; }
+function normalizeJenis(v) {
+  return String(v || "").toUpperCase().includes("PROPOSAL") ? "PROPOSAL_TA" : "PKL";
+}
+
 const DATA_KEY = "seminarPkl.data.v1";
 const DRAFT_KEY = "seminarPkl.draft.v1";
 const PREF_KEY = "seminarPkl.pref.v1";
@@ -112,7 +120,7 @@ async function apiAdd(rec) {
   if (!SUPA_MODE) { const d = loadData(); d.push(rec); saveLocal(d); return rec; }
   const token = await supaToken();
   const payload = {
-    kode: rec.kode, waktu: rec.waktu, tahun: rec.tahun, semester: rec.semester,
+    kode: rec.kode, waktu: rec.waktu, jenis: jenisOf(rec), tahun: rec.tahun, semester: rec.semester,
     nim: rec.nim, nama: rec.nama, kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
   };
   let saved;
@@ -315,9 +323,10 @@ function fmtTanggal(iso) {
   return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) +
     " " + d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 }
-function makeKode(tahun) {
+function makeKode(tahun, jenis) {
   const yy = tahun.replace(/\D/g, "").slice(2, 4) + tahun.replace(/\D/g, "").slice(-2);
-  return "PKL-" + yy + "-" + Date.now().toString(36).toUpperCase().slice(-5);
+  const prefix = jenis === "PROPOSAL_TA" ? "TA" : "PKL";
+  return prefix + "-" + yy + "-" + Date.now().toString(36).toUpperCase().slice(-5);
 }
 
 /* ---------- Isi pilihan Tahun Akademik & Dosen ---------- */
@@ -342,12 +351,29 @@ const el = {
   tahun: $("#tahunAkademik"), semester: $("#semester"),
   nim: $("#nim"), nama: $("#nama"), kelas: $("#kelas"), hp: $("#hp"),
   judul: $("#judul"), dosen: $("#dosen"),
-  fTahun: $("#filterTahun"), fSemester: $("#filterSemester"), fDosen: $("#filterDosen"), search: $("#search")
+  fTahun: $("#filterTahun"), fSemester: $("#filterSemester"), fJenis: $("#filterJenis"),
+  fDosen: $("#filterDosen"), search: $("#search")
 };
 
 function updateTitle() {
   el.title.textContent =
-    "Pendaftaran Seminar PKL Semester " + el.semester.value + " Tahun Akademik " + el.tahun.value;
+    "Pendaftaran " + JENIS_LABEL[currentJenis] + " Semester " + el.semester.value +
+    " Tahun Akademik " + el.tahun.value;
+}
+function applyJenisUI() {
+  const isTa = currentJenis === "PROPOSAL_TA";
+  $("#judulLabel").textContent = isTa
+    ? "Judul Proposal Tugas Akhir"
+    : "Judul Laporan Praktik Kerja Lapangan (PKL)";
+  $("#judulDesc").innerHTML = isTa
+    ? "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
+      "Judul proposal sesuai dokumen proposal yang telah disetujui dosen pembimbing."
+    : "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
+      "Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i>";
+  el.judul.placeholder = isTa
+    ? "Tulis judul proposal tugas akhir Anda…"
+    : "Tulis judul laporan PKL Anda…";
+  updateTitle();
 }
 function savePref() {
   localStorage.setItem(PREF_KEY, JSON.stringify({ tahun: el.tahun.value, semester: el.semester.value }));
@@ -368,17 +394,31 @@ function initPeriod() {
 
 /* ---------- Draft otomatis ---------- */
 const DRAFT_FIELDS = ["nim", "nama", "kelas", "hp", "judul", "dosen"];
+function loadAllDrafts() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if (!d || typeof d !== "object") return {};
+    if (d.nim !== undefined || d.judul !== undefined) return { PKL: d }; // draft format lama
+    return d;
+  } catch (e) { return {}; }
+}
 function saveDraft() {
+  const all = loadAllDrafts();
   const d = {}; DRAFT_FIELDS.forEach((k) => { d[k] = el[k].value; });
-  localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  all[currentJenis] = d;
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(all));
 }
 function loadDraft() {
-  try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (!d) return;
-    DRAFT_FIELDS.forEach((k) => { if (d[k] && el[k]) el[k].value = d[k]; });
-  } catch (e) { /* abaikan */ }
+  DRAFT_FIELDS.forEach((k) => { if (el[k]) el[k].value = ""; });
+  const d = loadAllDrafts()[currentJenis];
+  if (!d) return;
+  DRAFT_FIELDS.forEach((k) => { if (d[k] && el[k]) el[k].value = d[k]; });
 }
-function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
+function clearDraft() {
+  const all = loadAllDrafts();
+  delete all[currentJenis];
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(all));
+}
 
 /* ---------- Validasi ---------- */
 function setError(id, msg) {
@@ -407,6 +447,7 @@ function ringkasanText(r) {
   return [
     "PENDAFTARAN SEMINAR PKL",
     "Kode: " + r.kode,
+    "Jenis Seminar: " + JENIS_LABEL[jenisOf(r)],
     "Tahun Akademik: " + r.tahun + " — Semester " + r.semester,
     "NIM: " + r.nim,
     "Nama: " + r.nama,
@@ -417,10 +458,12 @@ function ringkasanText(r) {
   ].join("\n");
 }
 function showSuccess(r) {
-  $("#successMsg").textContent = "Terima kasih, " + r.nama + ". Pendaftaran Anda untuk Tahun Akademik " +
-    r.tahun + " Semester " + r.semester + " sudah tersimpan. Simpan kode pendaftaran di bawah ini.";
+  $("#successMsg").textContent = "Terima kasih, " + r.nama + ". Pendaftaran " + JENIS_LABEL[jenisOf(r)] +
+    " Anda untuk Tahun Akademik " + r.tahun + " Semester " + r.semester +
+    " sudah tersimpan. Simpan kode pendaftaran di bawah ini.";
   const rows = [
-    ["Kode pendaftaran", r.kode], ["Tahun Akademik", r.tahun + " — Semester " + r.semester],
+    ["Kode pendaftaran", r.kode], ["Jenis Seminar", JENIS_LABEL[jenisOf(r)]],
+    ["Tahun Akademik", r.tahun + " — Semester " + r.semester],
     ["NIM", r.nim], ["Nama Lengkap", r.nama], ["Kelas", r.kelas], ["No. HP", r.hp],
     ["Judul Laporan PKL", r.judul], ["Dosen Pembimbing", r.dosen], ["Waktu daftar", fmtTanggal(r.waktu)]
   ];
@@ -435,6 +478,7 @@ el.form.addEventListener("submit", async (e) => {
   const nim = el.nim.value.trim();
   const data = loadData();
   const dupe = data.find((r) => r.nim.toLowerCase() === nim.toLowerCase() &&
+    jenisOf(r) === currentJenis &&
     r.tahun === el.tahun.value && r.semester === el.semester.value);
   if (dupe) {
     setError("nim", "NIM ini sudah terdaftar pada periode yang sama (kode " + dupe.kode + ").");
@@ -443,8 +487,9 @@ el.form.addEventListener("submit", async (e) => {
   }
   const rec = {
     id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
-    kode: makeKode(el.tahun.value),
+    kode: makeKode(el.tahun.value, currentJenis),
     waktu: new Date().toISOString(),
+    jenis: currentJenis,
     tahun: el.tahun.value, semester: el.semester.value,
     nim: nim, nama: el.nama.value.trim(), kelas: el.kelas.value.trim(),
     hp: normalizeHp(el.hp.value), judul: el.judul.value.trim(), dosen: el.dosen.value
@@ -507,32 +552,40 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   });
 }
 
-/* ---------- Tampilan: publik hanya formulir, admin lewat tombol Admin ---------- */
-function setView(admin) {
-  if (admin && !canAccessAdmin()) { openGate(); return; }
-  $("#tab-form").hidden = admin;
-  $("#tab-admin").hidden = !admin;
-  $("#btnOpenAdmin").hidden = admin;
-  $("#btnBackToForm").hidden = !admin;
+/* ---------- Tampilan: menu utama -> formulir per jenis; admin lewat gerbang ---------- */
+function setView(view) {
+  if (view === "admin" && !canAccessAdmin()) { openGate(); return; }
+  $("#tab-menu").hidden = view !== "menu";
+  $("#tab-form").hidden = view !== "form";
+  $("#tab-admin").hidden = view !== "admin";
+  $("#btnBackToForm").hidden = view === "menu";
   window.scrollTo({ top: 0 });
-  if (admin) {
+  if (view === "admin") {
     initData().then(() => { renderAdmin(); updateAdminAuthUI(); })
       .catch(() => toast("Tidak bisa memuat data. Periksa koneksi internet Anda."));
   }
 }
-$("#btnOpenAdmin").addEventListener("click", () => {
-  if (canAccessAdmin()) setView(true);
-  else openGate();
-});
-$("#btnBackToForm").addEventListener("click", () => setView(false));
+function chooseJenis(jenis) {
+  currentJenis = jenis === "PROPOSAL_TA" ? "PROPOSAL_TA" : "PKL";
+  $("#successBox").hidden = true;
+  el.form.hidden = false;
+  applyJenisUI();
+  loadDraft();
+  setView("form");
+  el.nim.focus();
+}
+$("#menuPkl").addEventListener("click", () => chooseJenis("PKL"));
+$("#menuProposalTa").addEventListener("click", () => chooseJenis("PROPOSAL_TA"));
+$("#btnOpenAdmin").addEventListener("click", () => setView("admin"));
+$("#btnBackToForm").addEventListener("click", () => setView("menu"));
 
 /* ---------- Admin: filter, tabel, ekspor ---------- */
 function filtered() {
   if (!canAccessAdmin()) return [];
-  const t = el.fTahun.value, s = el.fSemester.value, d = el.fDosen.value;
+  const t = el.fTahun.value, s = el.fSemester.value, j = el.fJenis.value, d = el.fDosen.value;
   const q = el.search.value.trim().toLowerCase();
   return loadData().filter((r) =>
-    (!t || r.tahun === t) && (!s || r.semester === s) && (!d || r.dosen === d) &&
+    (!t || r.tahun === t) && (!s || r.semester === s) && (!j || jenisOf(r) === j) && (!d || r.dosen === d) &&
     (!q || [r.nim, r.nama, r.kelas, r.hp, r.judul, r.kode].join(" ").toLowerCase().includes(q)));
 }
 function renderAdmin() {
@@ -543,6 +596,7 @@ function renderAdmin() {
     "<td>" + (i + 1) + "</td>" +
     '<td><span class="kode">' + esc(r.kode) + "</span><small>" + esc(fmtTanggal(r.waktu)) + "</small></td>" +
     "<td>" + esc(r.tahun) + "<small>Semester " + esc(r.semester) + "</small></td>" +
+    "<td>" + esc(jenisOf(r) === "PROPOSAL_TA" ? "Proposal TA" : "PKL") + "</td>" +
     "<td>" + esc(r.nim) + "</td><td>" + esc(r.nama) + "</td><td>" + esc(r.kelas) + "</td>" +
     "<td>" + esc(r.hp) + "</td><td>" + esc(r.judul) + "</td><td>" + esc(r.dosen) + "</td>" +
     '<td class="no-print"><span class="row-actions"><button type="button" class="row-edit" data-edit="' + esc(r.id) + '">Edit</button>' +
@@ -558,6 +612,7 @@ function renderAdmin() {
   const parts = [];
   if (el.fTahun.value) parts.push("Tahun Akademik " + el.fTahun.value);
   if (el.fSemester.value) parts.push("Semester " + el.fSemester.value);
+  if (el.fJenis.value) parts.push(JENIS_LABEL[el.fJenis.value]);
   if (el.fDosen.value) parts.push(el.fDosen.value);
   if (el.search.value.trim()) parts.push('pencarian "' + el.search.value.trim() + '"');
   $("#adminSub").textContent = parts.length ? "Filter: " + parts.join(" · ") : "Semua tahun akademik";
@@ -577,7 +632,7 @@ $("#tbody").addEventListener("click", async (e) => {
   try { await apiDelete([target.id]); renderAdmin(); toast("Data dihapus."); }
   catch (err) { toast(err.message || "Gagal menghapus data."); }
 });
-[el.fTahun, el.fSemester, el.fDosen, el.search].forEach((n) =>
+[el.fTahun, el.fSemester, el.fJenis, el.fDosen, el.search].forEach((n) =>
   n.addEventListener("input", renderAdmin));
 
 $("#btnClearFiltered").addEventListener("click", async () => {
@@ -602,9 +657,9 @@ $("#btnExport").addEventListener("click", () => {
   if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   const rows = filtered();
   if (!rows.length) { toast("Tidak ada data untuk diekspor."); return; }
-  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
+  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "Jenis", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
   const lines = [head.join(";")].concat(rows.map((r) =>
-    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen]
+    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, JENIS_LABEL[jenisOf(r)], r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen]
       .map(csvCell).join(";")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const name = "pendaftar-seminar-pkl" +
@@ -664,6 +719,7 @@ $("#btnEditSave").addEventListener("click", async () => {
     judul: $("#editJudul").value.trim(), dosen: $("#editDosen").value
   });
   const dupe = loadData().find((r) => r.id !== rec.id &&
+    jenisOf(r) === jenisOf(rec) &&
     r.nim.toLowerCase() === rec.nim.toLowerCase() &&
     r.tahun === rec.tahun && r.semester === rec.semester);
   if (dupe) { setError("editNim", "NIM ini sudah dipakai pendaftaran lain pada periode yang sama."); return; }
@@ -713,6 +769,7 @@ const HEADER_MAP = {
   nohp: "hp", hp: "hp", telepon: "hp",
   judullaporanpkl: "judul", judul: "judul", judulpkl: "judul",
   dosenpembimbing: "dosen", dosen: "dosen", kode: "kode",
+  jenis: "jenis", jenisseminar: "jenis", jenispendaftaran: "jenis",
   waktudaftar: "waktu", waktu: "waktu"
 };
 $("#importFile").addEventListener("change", async (e) => {
@@ -735,11 +792,12 @@ $("#importFile").addEventListener("change", async (e) => {
       return i >= 0 ? String(row[i] || "").trim() : "";
     };
     const seen = new Set(loadData().map((r) =>
-      r.nim.toLowerCase() + "|" + r.tahun + "|" + r.semester));
+      jenisOf(r) + "|" + r.nim.toLowerCase() + "|" + r.tahun + "|" + r.semester));
     let ok = 0, skip = 0;
     for (const row of rows.slice(1)) {
       const d = {}; required.forEach((f) => { d[f] = pick(row, f); });
-      const key = d.nim.toLowerCase() + "|" + d.tahun + "|" + d.semester;
+      const jns = normalizeJenis(pick(row, "jenis"));
+      const key = jns + "|" + d.nim.toLowerCase() + "|" + d.tahun + "|" + d.semester;
       const valid = required.every((f) => d[f]) &&
         /^\d{4}\/\d{4}$/.test(d.tahun) &&
         (d.semester === "Ganjil" || d.semester === "Genap") &&
@@ -748,8 +806,9 @@ $("#importFile").addEventListener("change", async (e) => {
       const wt = parseWaktuId(pick(row, "waktu"));
       const rec = {
         id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
-        kode: makeKode(d.tahun),
+        kode: makeKode(d.tahun, jns),
         waktu: wt ? wt.toISOString() : new Date().toISOString(),
+        jenis: jns,
         tahun: d.tahun, semester: d.semester, nim: d.nim, nama: d.nama,
         kelas: d.kelas, hp: normalizeHp(d.hp), judul: d.judul, dosen: d.dosen
       };
@@ -803,7 +862,7 @@ $("#btnGateSubmit").addEventListener("click", async () => {
     }
     $("#adminGate").close();
     updateAdminAuthUI();
-    setView(true);
+    setView("admin");
   } catch (err) {
     toast("Login gagal. Periksa kembali email/password admin.");
   } finally { btn.disabled = false; }
@@ -823,7 +882,7 @@ $("#btnLocalLogout").addEventListener("click", () => {
   adminUnlocked = false;
   updateAdminAuthUI();
   renderAdmin();
-  setView(false);
+  setView("menu");
   toast("Anda sudah keluar dari mode admin.");
 });
 ["localPassword", "localPasswordConfirm"].forEach((id) => {
@@ -849,7 +908,7 @@ $("#btnAdminLogin").addEventListener("click", async () => {
 $("#btnAdminLogout").addEventListener("click", async () => {
   await supaSignOut();
   updateAdminAuthUI(); renderAdmin();
-  setView(false);
+  setView("menu");
   toast("Anda sudah keluar dari akun admin.");
 });
 ["adminEmail", "adminPassword"].forEach((id) => {
@@ -860,7 +919,11 @@ $("#btnAdminLogout").addEventListener("click", async () => {
 
 /* ---------- Mulai ---------- */
 initPeriod();
+const jenisParam = (new URLSearchParams(location.search).get("jenis") || "").toUpperCase();
+if (jenisParam.includes("PROPOSAL") || jenisParam === "TA") currentJenis = "PROPOSAL_TA";
+applyJenisUI();
 loadDraft();
+if (jenisParam) setView("form");
 fillYears($("#editTahun"), false);
 fillDosen($("#editDosen"), false);
 const storageNote = $("#storageNote");

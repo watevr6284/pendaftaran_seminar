@@ -1,7 +1,7 @@
 /* Service worker Pendaftaran Seminar PKL (pola MesinBook).
    Naikkan nomor versi CACHE setiap kali file aplikasi berubah.
    Data Supabase (/rest/, /auth/) TIDAK PERNAH di-cache. */
-const CACHE = "seminar-pkl-v1";
+const CACHE = "seminar-pkl-v2";
 const ASSETS = [
   "./",
   "./index.html",
