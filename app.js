@@ -120,7 +120,7 @@ async function apiAdd(rec) {
   if (!SUPA_MODE) { const d = loadData(); d.push(rec); saveLocal(d); return rec; }
   const token = await supaToken();
   const payload = {
-    kode: rec.kode, waktu: rec.waktu, jenis: jenisOf(rec), tahun: rec.tahun, semester: rec.semester,
+    kode: rec.kode, waktu: rec.waktu, jenis: jenisOf(rec), tahun: rec.tahun, semester: rec.semester, prodi: rec.prodi || "",
     nim: rec.nim, nama: rec.nama, kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
   };
   let saved;
@@ -163,7 +163,7 @@ async function apiUpdate(rec) {
   const token = await supaToken();
   if (!token) { const err = new Error("Sesi admin habis. Silakan login ulang."); err.status = 401; throw err; }
   const payload = {
-    tahun: rec.tahun, semester: rec.semester, nim: rec.nim, nama: rec.nama,
+    tahun: rec.tahun, semester: rec.semester, prodi: rec.prodi || "", nim: rec.nim, nama: rec.nama,
     kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
   };
   let saved;
@@ -316,8 +316,8 @@ function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
 }
-function normalizeHp(v) { return String(v || "").replace(/[\s\-\.\(\)]/g, ""); }
-function isValidHp(v) { return /^(\+62|62|0)8\d{7,12}$/.test(normalizeHp(v)); }
+function normalizeHp(v) { return String(v || "").replace(/\D/g, ""); }
+function isValidHp(v) { return /^(62|0)8\d{7,12}$/.test(normalizeHp(v)); }
 function fmtTanggal(iso) {
   const d = new Date(iso); if (isNaN(d)) return "-";
   return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) +
@@ -348,10 +348,10 @@ function fillDosen(sel, withAll) {
 
 const el = {
   form: $("#regForm"), title: $("#formTitle"),
-  tahun: $("#tahunAkademik"), semester: $("#semester"),
+  tahun: $("#tahunAkademik"), semester: $("#semester"), prodi: $("#prodi"),
   nim: $("#nim"), nama: $("#nama"), kelas: $("#kelas"), hp: $("#hp"),
   judul: $("#judul"), dosen: $("#dosen"),
-  fTahun: $("#filterTahun"), fSemester: $("#filterSemester"), fJenis: $("#filterJenis"),
+  fTahun: $("#filterTahun"), fSemester: $("#filterSemester"), fProdi: $("#filterProdi"), fJenis: $("#filterJenis"),
   fDosen: $("#filterDosen"), search: $("#search")
 };
 
@@ -431,7 +431,8 @@ function setError(id, msg) {
 function validate() {
   let ok = true, firstBad = null;
   const check = (id, msg) => { if (!setError(id, msg)) { ok = false; firstBad = firstBad || id; } };
-  check("nim", /^[A-Za-z0-9.\-]{5,20}$/.test(el.nim.value.trim()) ? "" : "Isi NIM dengan benar (5–20 karakter, huruf/angka).");
+  check("prodi", el.prodi.value ? "" : "Pilih program studi.");
+  check("nim", /^\d{1,9}$/.test(el.nim.value.trim()) ? "" : "NIM harus berisi angka saja, maksimal 9 digit.");
   check("nama", el.nama.value.trim().length >= 3 ? "" : "Isi nama lengkap sesuai KTM.");
   check("kelas", el.kelas.value.trim().length >= 2 ? "" : "Isi kelas Anda, mis. 3 AB 1.");
   check("hp", isValidHp(el.hp.value) ? "" : "Nomor HP tidak valid. Gunakan nomor aktif, mis. 081234567890.");
@@ -449,6 +450,7 @@ function ringkasanText(r) {
     "Kode: " + r.kode,
     "Jenis Seminar: " + JENIS_LABEL[jenisOf(r)],
     "Tahun Akademik: " + r.tahun + " — Semester " + r.semester,
+    "Program Studi: " + (r.prodi || "-"),
     "NIM: " + r.nim,
     "Nama: " + r.nama,
     "Kelas: " + r.kelas,
@@ -464,6 +466,7 @@ function showSuccess(r) {
   const rows = [
     ["Kode pendaftaran", r.kode], ["Jenis Seminar", JENIS_LABEL[jenisOf(r)]],
     ["Tahun Akademik", r.tahun + " — Semester " + r.semester],
+    ["Program Studi", r.prodi || "-"],
     ["NIM", r.nim], ["Nama Lengkap", r.nama], ["Kelas", r.kelas], ["No. HP", r.hp],
     ["Judul Laporan PKL", r.judul], ["Dosen Pembimbing", r.dosen], ["Waktu daftar", fmtTanggal(r.waktu)]
   ];
@@ -490,9 +493,9 @@ el.form.addEventListener("submit", async (e) => {
     kode: makeKode(el.tahun.value, currentJenis),
     waktu: new Date().toISOString(),
     jenis: currentJenis,
-    tahun: el.tahun.value, semester: el.semester.value,
-    nim: nim, nama: el.nama.value.trim(), kelas: el.kelas.value.trim(),
-    hp: normalizeHp(el.hp.value), judul: el.judul.value.trim(), dosen: el.dosen.value
+    tahun: el.tahun.value, semester: el.semester.value, prodi: el.prodi.value,
+    nim: nim, nama: el.nama.value.trim().toUpperCase(), kelas: el.kelas.value.trim().toUpperCase(),
+    hp: normalizeHp(el.hp.value), judul: el.judul.value.trim().toUpperCase(), dosen: el.dosen.value
   };
   const btn = $("#btnSubmit"); btn.disabled = true;
   try {
@@ -582,10 +585,10 @@ $("#btnBackToForm").addEventListener("click", () => setView("menu"));
 /* ---------- Admin: filter, tabel, ekspor ---------- */
 function filtered() {
   if (!canAccessAdmin()) return [];
-  const t = el.fTahun.value, s = el.fSemester.value, j = el.fJenis.value, d = el.fDosen.value;
+  const t = el.fTahun.value, s = el.fSemester.value, p = el.fProdi.value, j = el.fJenis.value, d = el.fDosen.value;
   const q = el.search.value.trim().toLowerCase();
   return loadData().filter((r) =>
-    (!t || r.tahun === t) && (!s || r.semester === s) && (!j || jenisOf(r) === j) && (!d || r.dosen === d) &&
+    (!t || r.tahun === t) && (!s || r.semester === s) && (!p || r.prodi === p) && (!j || jenisOf(r) === j) && (!d || r.dosen === d) &&
     (!q || [r.nim, r.nama, r.kelas, r.hp, r.judul, r.kode].join(" ").toLowerCase().includes(q)));
 }
 function renderAdmin() {
@@ -596,6 +599,7 @@ function renderAdmin() {
     "<td>" + (i + 1) + "</td>" +
     '<td><span class="kode">' + esc(r.kode) + "</span><small>" + esc(fmtTanggal(r.waktu)) + "</small></td>" +
     "<td>" + esc(r.tahun) + "<small>Semester " + esc(r.semester) + "</small></td>" +
+    "<td>" + esc(r.prodi || "-") + "</td>" +
     "<td>" + esc(jenisOf(r) === "PROPOSAL_TA" ? "Proposal TA" : "PKL") + "</td>" +
     "<td>" + esc(r.nim) + "</td><td>" + esc(r.nama) + "</td><td>" + esc(r.kelas) + "</td>" +
     "<td>" + esc(r.hp) + "</td><td>" + esc(r.judul) + "</td><td>" + esc(r.dosen) + "</td>" +
@@ -612,6 +616,7 @@ function renderAdmin() {
   const parts = [];
   if (el.fTahun.value) parts.push("Tahun Akademik " + el.fTahun.value);
   if (el.fSemester.value) parts.push("Semester " + el.fSemester.value);
+  if (el.fProdi.value) parts.push(el.fProdi.value);
   if (el.fJenis.value) parts.push(JENIS_LABEL[el.fJenis.value]);
   if (el.fDosen.value) parts.push(el.fDosen.value);
   if (el.search.value.trim()) parts.push('pencarian "' + el.search.value.trim() + '"');
@@ -632,7 +637,7 @@ $("#tbody").addEventListener("click", async (e) => {
   try { await apiDelete([target.id]); renderAdmin(); toast("Data dihapus."); }
   catch (err) { toast(err.message || "Gagal menghapus data."); }
 });
-[el.fTahun, el.fSemester, el.fJenis, el.fDosen, el.search].forEach((n) =>
+[el.fTahun, el.fSemester, el.fProdi, el.fJenis, el.fDosen, el.search].forEach((n) =>
   n.addEventListener("input", renderAdmin));
 
 $("#btnClearFiltered").addEventListener("click", async () => {
@@ -657,9 +662,9 @@ $("#btnExport").addEventListener("click", () => {
   if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   const rows = filtered();
   if (!rows.length) { toast("Tidak ada data untuk diekspor."); return; }
-  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "Jenis", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
+  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "Program Studi", "Jenis", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
   const lines = [head.join(";")].concat(rows.map((r) =>
-    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, JENIS_LABEL[jenisOf(r)], r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen]
+    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, r.prodi || "", JENIS_LABEL[jenisOf(r)], r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen]
       .map(csvCell).join(";")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const name = "pendaftar-seminar-pkl" +
@@ -675,16 +680,33 @@ $("#btnExport").addEventListener("click", () => {
 [el.tahun, el.semester].forEach((n) => n.addEventListener("change", () => { updateTitle(); savePref(); }));
 el.form.addEventListener("input", saveDraft);
 
+/* Format isian: NIM & No. HP angka saja; nama/kelas/judul huruf kapital */
+function forceDigits(id, maxLen) {
+  const n = document.getElementById(id);
+  n.addEventListener("input", () => {
+    let v = n.value.replace(/\D/g, "");
+    if (maxLen) v = v.slice(0, maxLen);
+    if (v !== n.value) n.value = v;
+  });
+}
+function forceUpper(id) {
+  const n = document.getElementById(id);
+  n.addEventListener("input", () => { n.value = n.value.toUpperCase(); });
+}
+forceDigits("nim", 9); forceDigits("editNim", 9);
+forceDigits("hp"); forceDigits("editHp");
+["nama", "kelas", "judul", "editNama", "editKelas", "editJudul"].forEach(forceUpper);
+
 /* ---------- Edit pendaftaran (khusus admin) ---------- */
 let editingId = null;
 function openEdit(r) {
   editingId = r.id;
   const set = (id, v) => { document.getElementById(id).value = v == null ? "" : v; };
-  set("editTahun", r.tahun); set("editSemester", r.semester);
+  set("editTahun", r.tahun); set("editSemester", r.semester); set("editProdi", r.prodi || "");
   set("editNim", r.nim); set("editNama", r.nama);
   set("editKelas", r.kelas); set("editHp", r.hp);
   set("editJudul", r.judul); set("editDosen", r.dosen);
-  ["editTahun", "editSemester", "editNim", "editNama", "editKelas", "editHp", "editJudul", "editDosen"]
+  ["editTahun", "editSemester", "editProdi", "editNim", "editNama", "editKelas", "editHp", "editJudul", "editDosen"]
     .forEach((id) => setError(id, ""));
   $("#editKode").textContent = r.kode || "";
   $("#editBox").hidden = false;
@@ -696,12 +718,13 @@ function validateEdit() {
   let ok = true, first = null;
   const v = (id) => document.getElementById(id).value;
   const check = (id, msg) => { if (!setError(id, msg)) { ok = false; first = first || id; } };
-  check("editNim", /^[A-Za-z0-9.\-]{5,20}$/.test(v("editNim").trim()) ? "" : "Isi NIM dengan benar (5–20 karakter).");
+  check("editNim", /^\d{1,9}$/.test(v("editNim").trim()) ? "" : "NIM harus berisi angka saja, maksimal 9 digit.");
   check("editNama", v("editNama").trim().length >= 3 ? "" : "Isi nama lengkap.");
   check("editKelas", v("editKelas").trim().length >= 2 ? "" : "Isi kelas.");
   check("editHp", isValidHp(v("editHp")) ? "" : "Nomor HP tidak valid.");
   check("editJudul", v("editJudul").trim().length >= 10 ? "" : "Judul minimal 10 karakter.");
   check("editDosen", v("editDosen") ? "" : "Pilih dosen pembimbing.");
+  check("editProdi", v("editProdi") ? "" : "Pilih program studi.");
   if (first) document.getElementById(first).focus();
   return ok;
 }
@@ -713,10 +736,10 @@ $("#btnEditSave").addEventListener("click", async () => {
   const orig = loadData().find((r) => r.id === editingId);
   if (!orig) { closeEdit(); return; }
   const rec = Object.assign({}, orig, {
-    tahun: $("#editTahun").value, semester: $("#editSemester").value,
-    nim: $("#editNim").value.trim(), nama: $("#editNama").value.trim(),
-    kelas: $("#editKelas").value.trim(), hp: normalizeHp($("#editHp").value),
-    judul: $("#editJudul").value.trim(), dosen: $("#editDosen").value
+    tahun: $("#editTahun").value, semester: $("#editSemester").value, prodi: $("#editProdi").value,
+    nim: $("#editNim").value.trim(), nama: $("#editNama").value.trim().toUpperCase(),
+    kelas: $("#editKelas").value.trim().toUpperCase(), hp: normalizeHp($("#editHp").value),
+    judul: $("#editJudul").value.trim().toUpperCase(), dosen: $("#editDosen").value
   });
   const dupe = loadData().find((r) => r.id !== rec.id &&
     jenisOf(r) === jenisOf(rec) &&
@@ -764,7 +787,7 @@ function parseWaktuId(s) {
   return isNaN(t) ? null : new Date(t);
 }
 const HEADER_MAP = {
-  tahunakademik: "tahun", tahun: "tahun", semester: "semester", nim: "nim",
+  tahunakademik: "tahun", tahun: "tahun", semester: "semester", prodi: "prodi", programstudi: "prodi", nim: "nim",
   namalengkap: "nama", nama: "nama", kelas: "kelas",
   nohp: "hp", hp: "hp", telepon: "hp",
   judullaporanpkl: "judul", judul: "judul", judulpkl: "judul",
@@ -799,6 +822,7 @@ $("#importFile").addEventListener("change", async (e) => {
       const jns = normalizeJenis(pick(row, "jenis"));
       const key = jns + "|" + d.nim.toLowerCase() + "|" + d.tahun + "|" + d.semester;
       const valid = required.every((f) => d[f]) &&
+        /^\d{1,9}$/.test(d.nim) &&
         /^\d{4}\/\d{4}$/.test(d.tahun) &&
         (d.semester === "Ganjil" || d.semester === "Genap") &&
         isValidHp(d.hp) && d.judul.length >= 10 && d.nama.length >= 3;
@@ -809,8 +833,9 @@ $("#importFile").addEventListener("change", async (e) => {
         kode: makeKode(d.tahun, jns),
         waktu: wt ? wt.toISOString() : new Date().toISOString(),
         jenis: jns,
-        tahun: d.tahun, semester: d.semester, nim: d.nim, nama: d.nama,
-        kelas: d.kelas, hp: normalizeHp(d.hp), judul: d.judul, dosen: d.dosen
+        tahun: d.tahun, semester: d.semester, prodi: d.prodi || "", nim: d.nim,
+        nama: d.nama.toUpperCase(), kelas: d.kelas.toUpperCase(),
+        hp: normalizeHp(d.hp), judul: d.judul.toUpperCase(), dosen: d.dosen
       };
       try { await apiAdd(rec); seen.add(key); ok++; }
       catch (err) { skip++; }

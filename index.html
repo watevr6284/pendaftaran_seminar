@@ -67,11 +67,20 @@
 
     <form id="regForm" novalidate>
       <div class="card">
-        <div class="grid-2">
+        <div class="grid-3">
           <label class="field">
             <span>Tahun Akademik <b class="req">*</b></span>
             <select id="tahunAkademik" required></select>
             <small class="error" data-error-for="tahunAkademik"></small>
+          </label>
+          <label class="field">
+            <span>Program Studi <b class="req">*</b></span>
+            <select id="prodi" required>
+              <option value="">— Pilih Program Studi —</option>
+              <option value="Alat Berat">Alat Berat</option>
+              <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+            </select>
+            <small class="error" data-error-for="prodi"></small>
           </label>
           <label class="field">
             <span>Semester <b class="req">*</b></span>
@@ -88,7 +97,7 @@
       <div class="card">
         <label class="field">
           <span>NIM <b class="req">*</b></span>
-          <input id="nim" name="nim" inputmode="text" autocomplete="off" placeholder="cth. 6521001" required>
+          <input id="nim" name="nim" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="cth. 6521001 (angka, maks 9 digit)" required>
           <small class="error" data-error-for="nim"></small>
         </label>
       </div>
@@ -96,7 +105,7 @@
       <div class="card">
         <label class="field">
           <span>Nama Lengkap <b class="req">*</b></span>
-          <input id="nama" name="nama" autocomplete="name" placeholder="sesuai KTM / ijazah" required>
+          <input id="nama" name="nama" autocomplete="name" style="text-transform:uppercase" placeholder="sesuai KTM / ijazah" required>
           <small class="error" data-error-for="nama"></small>
         </label>
       </div>
@@ -105,12 +114,12 @@
         <div class="grid-2">
           <label class="field">
             <span>Kelas <b class="req">*</b></span>
-            <input id="kelas" name="kelas" autocomplete="off" placeholder="cth. 3 AB 1" required>
+            <input id="kelas" name="kelas" autocomplete="off" style="text-transform:uppercase" placeholder="cth. 3 AB 1" required>
             <small class="error" data-error-for="kelas"></small>
           </label>
           <label class="field">
             <span>No. HP <b class="req">*</b></span>
-            <input id="hp" name="hp" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx (aktif WhatsApp)" required>
+            <input id="hp" name="hp" type="tel" inputmode="numeric" autocomplete="tel" placeholder="08xxxxxxxxxx (aktif WhatsApp)" required>
             <small class="error" data-error-for="hp"></small>
           </label>
         </div>
@@ -121,7 +130,7 @@
           <span><span id="judulLabel">Judul Laporan Praktik Kerja Lapangan (PKL)</span> <b class="req">*</b></span>
           <small class="desc" id="judulDesc">Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>
           Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i></small>
-          <textarea id="judul" name="judul" rows="3" placeholder="Tulis judul laporan PKL Anda…" required></textarea>
+          <textarea id="judul" name="judul" rows="3" style="text-transform:uppercase" placeholder="Tulis judul laporan PKL Anda…" required></textarea>
           <small class="error" data-error-for="judul"></small>
         </label>
       </div>
@@ -205,6 +214,14 @@
           <select id="filterTahun"><option value="">Semua tahun</option></select>
         </label>
         <label class="field">
+          <span>Program Studi</span>
+          <select id="filterProdi">
+            <option value="">Semua program studi</option>
+            <option value="Alat Berat">Alat Berat</option>
+            <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+          </select>
+        </label>
+        <label class="field">
           <span>Semester</span>
           <select id="filterSemester">
             <option value="">Semua semester</option>
@@ -241,11 +258,20 @@
 
       <div id="editBox" class="edit-box no-print" hidden>
         <h3>Edit pendaftaran <span id="editKode" class="kode"></span></h3>
-        <div class="grid-2">
+        <div class="grid-3">
           <label class="field">
             <span>Tahun Akademik <b class="req">*</b></span>
             <select id="editTahun"></select>
             <small class="error" data-error-for="editTahun"></small>
+          </label>
+          <label class="field">
+            <span>Program Studi <b class="req">*</b></span>
+            <select id="editProdi">
+              <option value="">— Pilih Program Studi —</option>
+              <option value="Alat Berat">Alat Berat</option>
+              <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+            </select>
+            <small class="error" data-error-for="editProdi"></small>
           </label>
           <label class="field">
             <span>Semester <b class="req">*</b></span>
@@ -259,30 +285,30 @@
         <div class="grid-2">
           <label class="field">
             <span>NIM <b class="req">*</b></span>
-            <input id="editNim" autocomplete="off">
+            <input id="editNim" inputmode="numeric" maxlength="9" autocomplete="off">
             <small class="error" data-error-for="editNim"></small>
           </label>
           <label class="field">
             <span>Nama Lengkap <b class="req">*</b></span>
-            <input id="editNama" autocomplete="off">
+            <input id="editNama" style="text-transform:uppercase" autocomplete="off">
             <small class="error" data-error-for="editNama"></small>
           </label>
         </div>
         <div class="grid-2">
           <label class="field">
             <span>Kelas <b class="req">*</b></span>
-            <input id="editKelas" autocomplete="off">
+            <input id="editKelas" style="text-transform:uppercase" autocomplete="off">
             <small class="error" data-error-for="editKelas"></small>
           </label>
           <label class="field">
             <span>No. HP <b class="req">*</b></span>
-            <input id="editHp" type="tel" autocomplete="off">
+            <input id="editHp" type="tel" inputmode="numeric" autocomplete="off">
             <small class="error" data-error-for="editHp"></small>
           </label>
         </div>
         <label class="field">
           <span>Judul Laporan PKL <b class="req">*</b></span>
-          <textarea id="editJudul" rows="3"></textarea>
+          <textarea id="editJudul" rows="3" style="text-transform:uppercase"></textarea>
           <small class="error" data-error-for="editJudul"></small>
         </label>
         <label class="field">
@@ -301,7 +327,7 @@
         <table>
           <thead>
             <tr>
-              <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>Jenis</th><th>NIM</th><th>Nama Lengkap</th>
+              <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>Program Studi</th><th>Jenis</th><th>NIM</th><th>Nama Lengkap</th>
               <th>Kelas</th><th>No. HP</th><th>Judul Laporan PKL</th><th>Dosen Pembimbing</th><th class="no-print"></th>
             </tr>
           </thead>
@@ -312,7 +338,7 @@
     </div>
   </section>
 
-  <p class="app-foot">Formulir ini dibuat dalam Politeknik Negeri Balikpapan. · <button type="button" class="admin-link" id="btnOpenAdmin">Admin</button></p>
+  <p class="app-foot">Formulir ini dibuat oleh Jurusan Teknik Mesin. · <button type="button" class="admin-link" id="btnOpenAdmin">Admin</button></p>
 </main>
 
 <dialog id="adminGate" class="gate-dialog">

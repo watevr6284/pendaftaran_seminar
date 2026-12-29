@@ -39,6 +39,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);outline
 .error{display:none;color:var(--danger);font-size:13px;margin-top:6px}
 .error.show{display:block}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
 .hint-block{color:var(--muted);font-size:13px;margin:12px 0 0}
 .hint{color:var(--muted);font-size:13px;margin:4px 0 0}
 .actions-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
@@ -116,7 +117,7 @@ label.btn{cursor:pointer;display:inline-block}
 .print-title{display:none}
 @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){
-  .grid-2,.filters,.menu-grid{grid-template-columns:1fr}
+  .grid-2,.grid-3,.filters,.menu-grid{grid-template-columns:1fr}
   .form-head h1{font-size:20px}.card{padding:18px}
   .summary div{grid-template-columns:1fr;gap:2px}
   .btn{flex:1}

@@ -16,7 +16,8 @@ create table if not exists public.pendaftaran_seminar_pkl (
   waktu     timestamptz not null default now(),
   tahun     text not null check (tahun ~ '^\d{4}/\d{4}$'),
   semester  text not null check (semester in ('Ganjil', 'Genap')),
-  nim       text not null check (char_length(nim) between 5 and 20),
+  prodi     text not null default '' check (prodi in ('', 'Alat Berat', 'Teknologi Rekayasa Manufaktur')),
+  nim       text not null check (nim ~ '^[0-9]{1,9}$'),
   nama      text not null check (char_length(nama) >= 3),
   kelas     text not null check (char_length(kelas) >= 2),
   hp        text not null check (char_length(hp) >= 9),
@@ -86,6 +87,20 @@ begin
     drop constraint if exists pendaftaran_unik_periode;
   alter table public.pendaftaran_seminar_pkl
     add constraint pendaftaran_unik_periode unique (jenis, nim, tahun, semester);
+exception
+  when duplicate_object then null;
+end $$;
+
+-- NIM harus angka saja, maksimal 9 digit.
+-- NOT VALID: baris lama (bila ada) tidak menggagalkan migrasi,
+-- tetapi semua INSERT/UPDATE baru wajib memenuhi aturan ini.
+do $$
+begin
+  alter table public.pendaftaran_seminar_pkl
+    drop constraint if exists pendaftaran_seminar_pkl_nim_check;
+  alter table public.pendaftaran_seminar_pkl
+    add constraint pendaftaran_seminar_pkl_nim_check
+    check (nim ~ '^[0-9]{1,9}$') not valid;
 exception
   when duplicate_object then null;
 end $$;
