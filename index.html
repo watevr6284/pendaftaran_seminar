@@ -54,6 +54,11 @@
         <span class="menu-card-desc">Untuk mahasiswa yang mengajukan seminar proposal Tugas Akhir.</span>
         <span class="menu-card-go">Isi formulir →</span>
       </button>
+      <button type="button" class="menu-card alt2" id="menuUjianTa">
+        <span class="menu-card-title">UJIAN TUGAS AKHIR</span>
+        <span class="menu-card-desc">Untuk mahasiswa yang telah menyelesaikan seminar proposal dan siap melaksanakan ujian Tugas Akhir.</span>
+        <span class="menu-card-go">Isi formulir →</span>
+      </button>
     </div>
   </section>
 
@@ -73,6 +78,7 @@
             <option value="">— Pilih Program Studi —</option>
             <option value="Alat Berat">Alat Berat</option>
             <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+            <option value="Alat Berat RPL">Alat Berat RPL</option>
           </select>
           <small class="error" data-error-for="prodi"></small>
         </label>
@@ -137,11 +143,30 @@
 
       <div class="card">
         <label class="field">
-          <span>Dosen Pembimbing <b class="req">*</b></span>
+          <span><span id="dosenLabel">Dosen Pembimbing</span> <b class="req">*</b></span>
           <select id="dosen" name="dosen" required>
             <option value="">Pilih dosen pembimbing…</option>
           </select>
           <small class="error" data-error-for="dosen"></small>
+        </label>
+      </div>
+
+      <div class="card" id="dosen2Card" hidden>
+        <label class="field">
+          <span>Dosen Pembimbing 2</span>
+          <small class="desc">Boleh dikosongkan bila hanya memiliki satu dosen pembimbing.</small>
+          <select id="dosen2" name="dosen2">
+            <option value="">Pilih dosen pembimbing 2…</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="card" id="uploadCard" hidden>
+        <label class="field">
+          <span><span id="uploadLabel">Upload File Proposal Tugas Akhir</span> <b class="req">*</b></span>
+          <small class="desc" id="uploadDesc">Unggah dokumen proposal dalam format PDF, maksimal 10 MB.</small>
+          <input id="fileProposal" name="fileProposal" type="file" accept="application/pdf,.pdf">
+          <small class="error" data-error-for="fileProposal"></small>
         </label>
       </div>
 
@@ -215,6 +240,7 @@
             <option value="">Semua program studi</option>
             <option value="Alat Berat">Alat Berat</option>
             <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+            <option value="Alat Berat RPL">Alat Berat RPL</option>
           </select>
         </label>
         <label class="field">
@@ -239,6 +265,7 @@
             <option value="">Semua jenis</option>
             <option value="PKL">Seminar PKL</option>
             <option value="PROPOSAL_TA">Seminar Proposal TA</option>
+            <option value="UJIAN_TA">Ujian TA</option>
           </select>
         </label>
         <label class="field grow">
@@ -264,6 +291,7 @@
             <option value="">— Pilih Program Studi —</option>
             <option value="Alat Berat">Alat Berat</option>
             <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+            <option value="Alat Berat RPL">Alat Berat RPL</option>
           </select>
           <small class="error" data-error-for="editProdi"></small>
         </label>
@@ -316,6 +344,10 @@
           <select id="editDosen"></select>
           <small class="error" data-error-for="editDosen"></small>
         </label>
+        <label class="field">
+          <span>Dosen Pembimbing 2</span>
+          <select id="editDosen2"></select>
+        </label>
         <div class="actions-row" style="margin-top:12px">
           <button type="button" class="btn ghost" id="btnEditCancel">Batal</button>
           <button type="button" class="btn primary" id="btnEditSave">Simpan perubahan</button>
@@ -328,7 +360,7 @@
           <thead>
             <tr>
               <th>No</th><th>Kode</th><th>Tahun / Semester</th><th>Program Studi</th><th>Jenis</th><th>NIM</th><th>Nama Lengkap</th>
-              <th>Kelas</th><th>No. HP</th><th>Judul Laporan PKL</th><th>Dosen Pembimbing</th><th class="no-print"></th>
+              <th>Kelas</th><th>No. HP</th><th>Judul Laporan PKL</th><th>Dosen Pembimbing</th><th>File</th><th class="no-print"></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>

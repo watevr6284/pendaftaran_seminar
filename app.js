@@ -23,11 +23,24 @@ const YEAR_OPTIONS = [];
 for (let y = TAHUN_AWAL; y <= TAHUN_AKHIR; y++) YEAR_OPTIONS.push(y + "/" + (y + 1));
 
 /* Jenis pendaftaran: PKL atau Seminar Proposal Tugas Akhir */
-const JENIS_LABEL = { PKL: "Seminar PKL", PROPOSAL_TA: "Seminar Proposal Tugas Akhir" };
+const JENIS_LABEL = { PKL: "Seminar PKL", PROPOSAL_TA: "Seminar Proposal Tugas Akhir", UJIAN_TA: "Ujian Tugas Akhir" };
 let currentJenis = "PKL";
-function jenisOf(r) { return r && r.jenis === "PROPOSAL_TA" ? "PROPOSAL_TA" : "PKL"; }
+function jenisOf(r) {
+  return r && (r.jenis === "PROPOSAL_TA" || r.jenis === "UJIAN_TA") ? r.jenis : "PKL";
+}
 function normalizeJenis(v) {
-  return String(v || "").toUpperCase().includes("PROPOSAL") ? "PROPOSAL_TA" : "PKL";
+  const s = String(v || "").toUpperCase();
+  if (s.includes("UJIAN")) return "UJIAN_TA";
+  return s.includes("PROPOSAL") ? "PROPOSAL_TA" : "PKL";
+}
+function normalizeProdi(v) {
+  const s = String(v || "").trim().toUpperCase();
+  if (!s) return "";
+  if (s.includes("ALAT BERAT RPL")) return "Alat Berat RPL";
+  if (s.includes("MANUFAKTUR")) return "Teknologi Rekayasa Manufaktur";
+  if (s.includes("RPL")) return "Alat Berat RPL";
+  if (s.includes("ALAT BERAT")) return "Alat Berat";
+  return null;
 }
 
 const DATA_KEY = "seminarPkl.data.v1";
@@ -116,12 +129,28 @@ async function initData() {
     { headers: { Authorization: "Bearer " + token } });
   cacheData = Array.isArray(rows) ? rows : [];
 }
+async function supaUpload(file, rec) {
+  const token = await supaToken();
+  const path = jenisOf(rec) + "/" + rec.tahun + "/" + rec.semester + "/" + rec.nim + "-" + Date.now() + ".pdf";
+  const headers = { "apikey": SUPA_CFG.anonKey, "Content-Type": "application/pdf", "x-upsert": "false" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const res = await fetch(supaBase() + "/storage/v1/object/proposal-ta/" +
+    path.split("/").map(encodeURIComponent).join("/"),
+    { method: "POST", headers: headers, body: file });
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    const err = new Error(b.message || ("Upload file gagal (" + res.status + ")"));
+    err.status = res.status; throw err;
+  }
+  return path;
+}
 async function apiAdd(rec) {
   if (!SUPA_MODE) { const d = loadData(); d.push(rec); saveLocal(d); return rec; }
   const token = await supaToken();
   const payload = {
     kode: rec.kode, waktu: rec.waktu, jenis: jenisOf(rec), tahun: rec.tahun, semester: rec.semester, prodi: rec.prodi || "",
-    nim: rec.nim, nama: rec.nama, kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
+    nim: rec.nim, nama: rec.nama, kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen,
+    dosen2: rec.dosen2 || "", file_path: rec.file_path || "", file_name: rec.file_name || ""
   };
   let saved;
   try {
@@ -164,7 +193,7 @@ async function apiUpdate(rec) {
   if (!token) { const err = new Error("Sesi admin habis. Silakan login ulang."); err.status = 401; throw err; }
   const payload = {
     tahun: rec.tahun, semester: rec.semester, prodi: rec.prodi || "", nim: rec.nim, nama: rec.nama,
-    kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen
+    kelas: rec.kelas, hp: rec.hp, judul: rec.judul, dosen: rec.dosen, dosen2: rec.dosen2 || ""
   };
   let saved;
   try {
@@ -325,7 +354,7 @@ function fmtTanggal(iso) {
 }
 function makeKode(tahun, jenis) {
   const yy = tahun.replace(/\D/g, "").slice(2, 4) + tahun.replace(/\D/g, "").slice(-2);
-  const prefix = jenis === "PROPOSAL_TA" ? "TA" : "PKL";
+  const prefix = jenis === "PROPOSAL_TA" ? "TA" : jenis === "UJIAN_TA" ? "UTA" : "PKL";
   return prefix + "-" + yy + "-" + Date.now().toString(36).toUpperCase().slice(-5);
 }
 
@@ -350,7 +379,7 @@ const el = {
   form: $("#regForm"), title: $("#formTitle"),
   tahun: $("#tahunAkademik"), semester: $("#semester"), prodi: $("#prodi"),
   nim: $("#nim"), nama: $("#nama"), kelas: $("#kelas"), hp: $("#hp"),
-  judul: $("#judul"), dosen: $("#dosen"),
+  judul: $("#judul"), dosen: $("#dosen"), dosen2: $("#dosen2"), fileProposal: $("#fileProposal"),
   fTahun: $("#filterTahun"), fSemester: $("#filterSemester"), fProdi: $("#filterProdi"), fJenis: $("#filterJenis"),
   fDosen: $("#filterDosen"), search: $("#search")
 };
@@ -361,19 +390,50 @@ function updateTitle() {
     " Tahun Akademik " + el.tahun.value;
 }
 function applyJenisUI() {
-  const isTa = currentJenis === "PROPOSAL_TA";
-  $("#judulLabel").textContent = isTa
+  const isTa = currentJenis !== "PKL";
+  $("#judulLabel").textContent = currentJenis === "PROPOSAL_TA"
     ? "Judul Proposal Tugas Akhir"
-    : "Judul Laporan Praktik Kerja Lapangan (PKL)";
-  $("#judulDesc").innerHTML = isTa
+    : currentJenis === "UJIAN_TA"
+      ? "Judul Tugas Akhir"
+      : "Judul Laporan Praktik Kerja Lapangan (PKL)";
+  $("#judulDesc").innerHTML = currentJenis === "PROPOSAL_TA"
     ? "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
       "Judul proposal sesuai dokumen proposal yang telah disetujui dosen pembimbing."
-    : "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
-      "Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i>";
-  el.judul.placeholder = isTa
+    : currentJenis === "UJIAN_TA"
+      ? "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
+        "Judul tugas akhir sesuai dokumen yang telah disetujui dosen pembimbing."
+      : "Diisi dengan lengkap dan sesuai dengan Format Penulisan.<br>" +
+        "Contoh: <i>Troubleshooting Overheat Engine Unit PC 135F-19MO di PT. ITCI Hutani Manunggal Penajam Paser Utara</i>";
+  el.judul.placeholder = currentJenis === "PROPOSAL_TA"
     ? "Tulis judul proposal tugas akhir Anda…"
-    : "Tulis judul laporan PKL Anda…";
+    : currentJenis === "UJIAN_TA"
+      ? "Tulis judul tugas akhir Anda…"
+      : "Tulis judul laporan PKL Anda…";
+  $("#dosen2Card").hidden = !isTa;
+  syncUploadVisibility();
+  $("#dosenLabel").textContent = isTa ? "Dosen Pembimbing 1" : "Dosen Pembimbing";
+  const uploadLabel = $("#uploadLabel");
+  if (uploadLabel) {
+    uploadLabel.textContent = currentJenis === "UJIAN_TA"
+      ? "Upload File Tugas Akhir"
+      : "Upload File Proposal Tugas Akhir";
+  }
+  const uploadDesc = $("#uploadDesc");
+  if (uploadDesc) {
+    uploadDesc.textContent = currentJenis === "UJIAN_TA"
+      ? "Unggah dokumen tugas akhir dalam format PDF, maksimal 10 MB. Khusus Program Studi Alat Berat RPL."
+      : "Unggah dokumen proposal dalam format PDF, maksimal 10 MB.";
+  }
   updateTitle();
+}
+function uploadVisible() {
+  if (currentJenis === "UJIAN_TA") return !!el.prodi && el.prodi.value === "Alat Berat RPL";
+  return currentJenis === "PROPOSAL_TA";
+}
+function syncUploadVisibility() {
+  const show = uploadVisible();
+  $("#uploadCard").hidden = !show;
+  if (!show && el.fileProposal) el.fileProposal.value = "";
 }
 function savePref() {
   localStorage.setItem(PREF_KEY, JSON.stringify({ tahun: el.tahun.value, semester: el.semester.value }));
@@ -381,7 +441,8 @@ function savePref() {
 
 /* ---------- Pilih periode awal: URL param > preferensi terakhir > otomatis ---------- */
 function initPeriod() {
-  fillYears(el.tahun, false); fillYears(el.fTahun, true); fillDosen(el.dosen, false); fillDosen(el.fDosen, true);
+  fillYears(el.tahun, false); fillYears(el.fTahun, true);
+  fillDosen(el.dosen, false); fillDosen(el.dosen2, false); fillDosen(el.fDosen, true);
   const q = new URLSearchParams(location.search);
   let pref = null;
   try { pref = JSON.parse(localStorage.getItem(PREF_KEY)); } catch (e) { /* abaikan */ }
@@ -428,6 +489,13 @@ function setError(id, msg) {
   if (box) { box.textContent = msg || ""; box.classList.toggle("show", !!msg); }
   return !msg;
 }
+function validateProposalFile() {
+  const f = el.fileProposal.files && el.fileProposal.files[0];
+  if (!f) return "Upload file tugas akhir (PDF) wajib dilampirkan.";
+  if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name))) return "File harus berformat PDF.";
+  if (f.size > 10 * 1024 * 1024) return "Ukuran file maksimal 10 MB.";
+  return "";
+}
 function validate() {
   let ok = true, firstBad = null;
   const check = (id, msg) => { if (!setError(id, msg)) { ok = false; firstBad = firstBad || id; } };
@@ -438,6 +506,7 @@ function validate() {
   check("hp", isValidHp(el.hp.value) ? "" : "Nomor HP tidak valid. Gunakan nomor aktif, mis. 081234567890.");
   check("judul", el.judul.value.trim().length >= 10 ? "" : "Tulis judul laporan PKL lengkap (minimal 10 karakter) sesuai format penulisan.");
   check("dosen", el.dosen.value ? "" : "Pilih dosen pembimbing.");
+  if (uploadVisible()) check("fileProposal", validateProposalFile());
   if (firstBad) document.getElementById(firstBad).focus();
   return ok;
 }
@@ -445,8 +514,9 @@ function validate() {
 /* ---------- Kirim pendaftaran ---------- */
 let lastRecord = null;
 function ringkasanText(r) {
-  return [
-    "PENDAFTARAN SEMINAR PKL",
+  const isTa = jenisOf(r) !== "PKL";
+  const lines = [
+    "PENDAFTARAN " + JENIS_LABEL[jenisOf(r)].toUpperCase(),
     "Kode: " + r.kode,
     "Jenis Seminar: " + JENIS_LABEL[jenisOf(r)],
     "Tahun Akademik: " + r.tahun + " — Semester " + r.semester,
@@ -455,9 +525,12 @@ function ringkasanText(r) {
     "Nama: " + r.nama,
     "Kelas: " + r.kelas,
     "No. HP: " + r.hp,
-    "Judul PKL: " + r.judul,
-    "Dosen Pembimbing: " + r.dosen
-  ].join("\n");
+    "Judul " + (jenisOf(r) === "PROPOSAL_TA" ? "Proposal TA" : jenisOf(r) === "UJIAN_TA" ? "Tugas Akhir" : "PKL") + ": " + r.judul,
+    (isTa ? "Dosen Pembimbing 1: " : "Dosen Pembimbing: ") + r.dosen
+  ];
+  if (isTa && r.dosen2) lines.push("Dosen Pembimbing 2: " + r.dosen2);
+  if (isTa && r.file_name) lines.push((jenisOf(r) === "UJIAN_TA" ? "File Tugas Akhir: " : "File Proposal: ") + r.file_name);
+  return lines.join("\n");
 }
 function showSuccess(r) {
   $("#successMsg").textContent = "Terima kasih, " + r.nama + ". Pendaftaran " + JENIS_LABEL[jenisOf(r)] +
@@ -468,7 +541,11 @@ function showSuccess(r) {
     ["Tahun Akademik", r.tahun + " — Semester " + r.semester],
     ["Program Studi", r.prodi || "-"],
     ["NIM", r.nim], ["Nama Lengkap", r.nama], ["Kelas", r.kelas], ["No. HP", r.hp],
-    ["Judul Laporan PKL", r.judul], ["Dosen Pembimbing", r.dosen], ["Waktu daftar", fmtTanggal(r.waktu)]
+    [jenisOf(r) === "PROPOSAL_TA" ? "Judul Proposal Tugas Akhir" : jenisOf(r) === "UJIAN_TA" ? "Judul Tugas Akhir" : "Judul Laporan PKL", r.judul],
+    [jenisOf(r) !== "PKL" ? "Dosen Pembimbing 1" : "Dosen Pembimbing", r.dosen],
+    ...(jenisOf(r) !== "PKL" && r.dosen2 ? [["Dosen Pembimbing 2", r.dosen2]] : []),
+    ...(jenisOf(r) !== "PKL" && r.file_name ? [[jenisOf(r) === "UJIAN_TA" ? "File Tugas Akhir" : "File Proposal", r.file_name]] : []),
+    ["Waktu daftar", fmtTanggal(r.waktu)]
   ];
   $("#successSummary").innerHTML = rows.map(([k, v]) =>
     "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("");
@@ -495,18 +572,27 @@ el.form.addEventListener("submit", async (e) => {
     jenis: currentJenis,
     tahun: el.tahun.value, semester: el.semester.value, prodi: el.prodi.value,
     nim: nim, nama: el.nama.value.trim().toUpperCase(), kelas: el.kelas.value.trim().toUpperCase(),
-    hp: normalizeHp(el.hp.value), judul: el.judul.value.trim().toUpperCase(), dosen: el.dosen.value
+    hp: normalizeHp(el.hp.value), judul: el.judul.value.trim().toUpperCase(), dosen: el.dosen.value,
+    dosen2: currentJenis !== "PKL" ? el.dosen2.value : "",
+    file_path: "", file_name: ""
   };
   const btn = $("#btnSubmit"); btn.disabled = true;
   try {
+    if (uploadVisible()) {
+      const file = el.fileProposal.files && el.fileProposal.files[0];
+      rec.file_name = file.name;
+      if (SUPA_MODE) rec.file_path = await supaUpload(file, rec);
+    }
     const saved = await apiAdd(rec);
     lastRecord = saved; clearDraft();
     showSuccess(saved); renderAdmin(); 
     toast("Pendaftaran berhasil disimpan.");
   } catch (err) {
     if (err.status === 409) setError("nim", err.message);
+    const uploadGagal = uploadVisible() && SUPA_MODE && !rec.file_path;
     toast(err.status === 409 ? err.message :
-      "Gagal menyimpan pendaftaran. Periksa koneksi internet Anda, lalu coba lagi.");
+      uploadGagal ? "Upload file proposal gagal: " + err.message + ". Periksa koneksi, lalu coba lagi."
+        : "Gagal menyimpan pendaftaran. Periksa koneksi internet Anda, lalu coba lagi.");
   } finally { btn.disabled = false; }
 });
 $("#btnAgain").addEventListener("click", () => {
@@ -569,7 +655,7 @@ function setView(view) {
   }
 }
 function chooseJenis(jenis) {
-  currentJenis = jenis === "PROPOSAL_TA" ? "PROPOSAL_TA" : "PKL";
+  currentJenis = (jenis === "PROPOSAL_TA" || jenis === "UJIAN_TA") ? jenis : "PKL";
   $("#successBox").hidden = true;
   el.form.hidden = false;
   applyJenisUI();
@@ -579,6 +665,7 @@ function chooseJenis(jenis) {
 }
 $("#menuPkl").addEventListener("click", () => chooseJenis("PKL"));
 $("#menuProposalTa").addEventListener("click", () => chooseJenis("PROPOSAL_TA"));
+$("#menuUjianTa").addEventListener("click", () => chooseJenis("UJIAN_TA"));
 $("#btnOpenAdmin").addEventListener("click", () => setView("admin"));
 $("#btnBackToForm").addEventListener("click", () => setView("menu"));
 
@@ -589,7 +676,7 @@ function filtered() {
   const q = el.search.value.trim().toLowerCase();
   return loadData().filter((r) =>
     (!t || r.tahun === t) && (!s || r.semester === s) && (!p || r.prodi === p) && (!j || jenisOf(r) === j) && (!d || r.dosen === d) &&
-    (!q || [r.nim, r.nama, r.kelas, r.hp, r.judul, r.kode].join(" ").toLowerCase().includes(q)));
+    (!q || [r.nim, r.nama, r.kelas, r.hp, r.judul, r.kode, r.dosen2].join(" ").toLowerCase().includes(q)));
 }
 function renderAdmin() {
   const rows = filtered();
@@ -600,9 +687,14 @@ function renderAdmin() {
     '<td><span class="kode">' + esc(r.kode) + "</span><small>" + esc(fmtTanggal(r.waktu)) + "</small></td>" +
     "<td>" + esc(r.tahun) + "<small>Semester " + esc(r.semester) + "</small></td>" +
     "<td>" + esc(r.prodi || "-") + "</td>" +
-    "<td>" + esc(jenisOf(r) === "PROPOSAL_TA" ? "Proposal TA" : "PKL") + "</td>" +
+    "<td>" + esc(jenisOf(r) === "PROPOSAL_TA" ? "Proposal TA" : jenisOf(r) === "UJIAN_TA" ? "Ujian TA" : "PKL") + "</td>" +
     "<td>" + esc(r.nim) + "</td><td>" + esc(r.nama) + "</td><td>" + esc(r.kelas) + "</td>" +
-    "<td>" + esc(r.hp) + "</td><td>" + esc(r.judul) + "</td><td>" + esc(r.dosen) + "</td>" +
+    "<td>" + esc(r.hp) + "</td><td>" + esc(r.judul) + "</td><td>" + esc(r.dosen) +
+    (r.dosen2 ? "<small>Pembimbing 2: " + esc(r.dosen2) + "</small>" : "") + "</td>" +
+    "<td>" + (r.file_path
+      ? '<button type="button" class="row-edit" data-file="' + esc(r.id) + '">Unduh</button>' +
+        (r.file_name ? "<small>" + esc(r.file_name) + "</small>" : "")
+      : (r.file_name ? "<small>" + esc(r.file_name) + "</small>" : "—")) + "</td>" +
     '<td class="no-print"><span class="row-actions"><button type="button" class="row-edit" data-edit="' + esc(r.id) + '">Edit</button>' +
     '<button type="button" class="row-del" data-del="' + esc(r.id) + '">Hapus</button></span></td>' +
     "</tr>").join("");
@@ -624,7 +716,29 @@ function renderAdmin() {
   $("#printTitle").textContent = "Daftar Pendaftar Seminar PKL" + (parts.length ? " — " + parts.join(", ") : "") +
     " (" + rows.length + " pendaftar)";
 }
+async function downloadFile(rec) {
+  if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
+  if (!SUPA_MODE || !rec.file_path) {
+    toast("File tidak tersimpan di server (mode lokal hanya mencatat nama file).");
+    return;
+  }
+  try {
+    const token = await supaToken();
+    if (!token) { toast("Sesi admin habis. Silakan login ulang."); return; }
+    const b = await supaFetch("/storage/v1/object/sign/proposal-ta/" +
+      rec.file_path.split("/").map(encodeURIComponent).join("/"),
+      { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ expiresIn: 3600 }) });
+    if (!b.signedURL) throw new Error("signed URL kosong");
+    window.open(b.signedURL.startsWith("http") ? b.signedURL : supaBase() + b.signedURL, "_blank");
+  } catch (err) { toast("Gagal membuat link unduhan file."); }
+}
 $("#tbody").addEventListener("click", async (e) => {
+  const fileBtn = e.target.closest("[data-file]");
+  if (fileBtn) {
+    const rec = loadData().find((r) => r.id === fileBtn.dataset.file);
+    if (rec) downloadFile(rec);
+    return;
+  }
   const editBtn = e.target.closest("[data-edit]");
   if (editBtn) {
     const rec = loadData().find((r) => r.id === editBtn.dataset.edit);
@@ -662,9 +776,9 @@ $("#btnExport").addEventListener("click", () => {
   if (!canAccessAdmin()) { toast("Login admin terlebih dahulu."); return; }
   const rows = filtered();
   if (!rows.length) { toast("Tidak ada data untuk diekspor."); return; }
-  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "Program Studi", "Jenis", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing"];
+  const head = ["Kode", "Waktu Daftar", "Tahun Akademik", "Semester", "Program Studi", "Jenis", "NIM", "Nama Lengkap", "Kelas", "No. HP", "Judul Laporan PKL", "Dosen Pembimbing", "Dosen Pembimbing 2", "Nama File"];
   const lines = [head.join(";")].concat(rows.map((r) =>
-    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, r.prodi || "", JENIS_LABEL[jenisOf(r)], r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen]
+    [r.kode, fmtTanggal(r.waktu), r.tahun, r.semester, r.prodi || "", JENIS_LABEL[jenisOf(r)], r.nim, r.nama, r.kelas, r.hp, r.judul, r.dosen, r.dosen2 || "", r.file_name || ""]
       .map(csvCell).join(";")));
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const name = "pendaftar-seminar-pkl" +
@@ -678,6 +792,10 @@ $("#btnExport").addEventListener("click", () => {
 
 /* ---------- Event perubahan periode & draft ---------- */
 [el.tahun, el.semester].forEach((n) => n.addEventListener("change", () => { updateTitle(); savePref(); }));
+el.prodi.addEventListener("change", () => {
+  syncUploadVisibility();
+  if ($("#uploadCard").hidden) setError("fileProposal", "");
+});
 el.form.addEventListener("input", saveDraft);
 
 /* Format isian: NIM & No. HP angka saja; nama/kelas/judul huruf kapital */
@@ -705,8 +823,8 @@ function openEdit(r) {
   set("editTahun", r.tahun); set("editSemester", r.semester); set("editProdi", r.prodi || "");
   set("editNim", r.nim); set("editNama", r.nama);
   set("editKelas", r.kelas); set("editHp", r.hp);
-  set("editJudul", r.judul); set("editDosen", r.dosen);
-  ["editTahun", "editSemester", "editProdi", "editNim", "editNama", "editKelas", "editHp", "editJudul", "editDosen"]
+  set("editJudul", r.judul); set("editDosen", r.dosen); set("editDosen2", r.dosen2 || "");
+  ["editTahun", "editSemester", "editProdi", "editNim", "editNama", "editKelas", "editHp", "editJudul", "editDosen", "editDosen2"]
     .forEach((id) => setError(id, ""));
   $("#editKode").textContent = r.kode || "";
   $("#editBox").hidden = false;
@@ -739,7 +857,8 @@ $("#btnEditSave").addEventListener("click", async () => {
     tahun: $("#editTahun").value, semester: $("#editSemester").value, prodi: $("#editProdi").value,
     nim: $("#editNim").value.trim(), nama: $("#editNama").value.trim().toUpperCase(),
     kelas: $("#editKelas").value.trim().toUpperCase(), hp: normalizeHp($("#editHp").value),
-    judul: $("#editJudul").value.trim().toUpperCase(), dosen: $("#editDosen").value
+    judul: $("#editJudul").value.trim().toUpperCase(), dosen: $("#editDosen").value,
+    dosen2: $("#editDosen2").value
   });
   const dupe = loadData().find((r) => r.id !== rec.id &&
     jenisOf(r) === jenisOf(rec) &&
@@ -792,6 +911,8 @@ const HEADER_MAP = {
   nohp: "hp", hp: "hp", telepon: "hp",
   judullaporanpkl: "judul", judul: "judul", judulpkl: "judul",
   dosenpembimbing: "dosen", dosen: "dosen", kode: "kode",
+  dosenpembimbing2: "dosen2", pembimbing2: "dosen2", dosen2: "dosen2",
+  namafile: "file_name", file: "file_name", filepath: "file_path",
   jenis: "jenis", jenisseminar: "jenis", jenispendaftaran: "jenis",
   waktudaftar: "waktu", waktu: "waktu"
 };
@@ -821,7 +942,8 @@ $("#importFile").addEventListener("change", async (e) => {
       const d = {}; required.forEach((f) => { d[f] = pick(row, f); });
       const jns = normalizeJenis(pick(row, "jenis"));
       const key = jns + "|" + d.nim.toLowerCase() + "|" + d.tahun + "|" + d.semester;
-      const valid = required.every((f) => d[f]) &&
+      const prodiNorm = normalizeProdi(pick(row, "prodi"));
+      const valid = required.every((f) => d[f]) && prodiNorm !== null &&
         /^\d{1,9}$/.test(d.nim) &&
         /^\d{4}\/\d{4}$/.test(d.tahun) &&
         (d.semester === "Ganjil" || d.semester === "Genap") &&
@@ -833,9 +955,10 @@ $("#importFile").addEventListener("change", async (e) => {
         kode: makeKode(d.tahun, jns),
         waktu: wt ? wt.toISOString() : new Date().toISOString(),
         jenis: jns,
-        tahun: d.tahun, semester: d.semester, prodi: d.prodi || "", nim: d.nim,
+        tahun: d.tahun, semester: d.semester, prodi: prodiNorm, nim: d.nim,
         nama: d.nama.toUpperCase(), kelas: d.kelas.toUpperCase(),
-        hp: normalizeHp(d.hp), judul: d.judul.toUpperCase(), dosen: d.dosen
+        hp: normalizeHp(d.hp), judul: d.judul.toUpperCase(), dosen: d.dosen,
+        dosen2: pick(row, "dosen2"), file_name: pick(row, "file_name"), file_path: pick(row, "file_path")
       };
       try { await apiAdd(rec); seen.add(key); ok++; }
       catch (err) { skip++; }
@@ -945,12 +1068,14 @@ $("#btnAdminLogout").addEventListener("click", async () => {
 /* ---------- Mulai ---------- */
 initPeriod();
 const jenisParam = (new URLSearchParams(location.search).get("jenis") || "").toUpperCase();
-if (jenisParam.includes("PROPOSAL") || jenisParam === "TA") currentJenis = "PROPOSAL_TA";
+if (jenisParam.includes("UJIAN")) currentJenis = "UJIAN_TA";
+else if (jenisParam.includes("PROPOSAL") || jenisParam === "TA") currentJenis = "PROPOSAL_TA";
 applyJenisUI();
 loadDraft();
 if (jenisParam) setView("form");
 fillYears($("#editTahun"), false);
 fillDosen($("#editDosen"), false);
+fillDosen($("#editDosen2"), false);
 const storageNote = $("#storageNote");
 if (storageNote) {
   storageNote.textContent = SUPA_MODE
