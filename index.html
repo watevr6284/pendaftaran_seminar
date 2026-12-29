@@ -67,20 +67,20 @@
 
     <form id="regForm" novalidate>
       <div class="card">
-        <div class="grid-3">
+        <label class="field">
+          <span>Program Studi <b class="req">*</b></span>
+          <select id="prodi" required>
+            <option value="">— Pilih Program Studi —</option>
+            <option value="Alat Berat">Alat Berat</option>
+            <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+          </select>
+          <small class="error" data-error-for="prodi"></small>
+        </label>
+        <div class="grid-2" style="margin-top:16px">
           <label class="field">
             <span>Tahun Akademik <b class="req">*</b></span>
             <select id="tahunAkademik" required></select>
             <small class="error" data-error-for="tahunAkademik"></small>
-          </label>
-          <label class="field">
-            <span>Program Studi <b class="req">*</b></span>
-            <select id="prodi" required>
-              <option value="">— Pilih Program Studi —</option>
-              <option value="Alat Berat">Alat Berat</option>
-              <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
-            </select>
-            <small class="error" data-error-for="prodi"></small>
           </label>
           <label class="field">
             <span>Semester <b class="req">*</b></span>
@@ -210,16 +210,16 @@
 
       <div class="filters no-print">
         <label class="field">
-          <span>Tahun Akademik</span>
-          <select id="filterTahun"><option value="">Semua tahun</option></select>
-        </label>
-        <label class="field">
           <span>Program Studi</span>
           <select id="filterProdi">
             <option value="">Semua program studi</option>
             <option value="Alat Berat">Alat Berat</option>
             <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
           </select>
+        </label>
+        <label class="field">
+          <span>Tahun Akademik</span>
+          <select id="filterTahun"><option value="">Semua tahun</option></select>
         </label>
         <label class="field">
           <span>Semester</span>
@@ -258,20 +258,20 @@
 
       <div id="editBox" class="edit-box no-print" hidden>
         <h3>Edit pendaftaran <span id="editKode" class="kode"></span></h3>
-        <div class="grid-3">
+        <label class="field">
+          <span>Program Studi <b class="req">*</b></span>
+          <select id="editProdi">
+            <option value="">— Pilih Program Studi —</option>
+            <option value="Alat Berat">Alat Berat</option>
+            <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
+          </select>
+          <small class="error" data-error-for="editProdi"></small>
+        </label>
+        <div class="grid-2" style="margin-top:16px">
           <label class="field">
             <span>Tahun Akademik <b class="req">*</b></span>
             <select id="editTahun"></select>
             <small class="error" data-error-for="editTahun"></small>
-          </label>
-          <label class="field">
-            <span>Program Studi <b class="req">*</b></span>
-            <select id="editProdi">
-              <option value="">— Pilih Program Studi —</option>
-              <option value="Alat Berat">Alat Berat</option>
-              <option value="Teknologi Rekayasa Manufaktur">Teknologi Rekayasa Manufaktur</option>
-            </select>
-            <small class="error" data-error-for="editProdi"></small>
           </label>
           <label class="field">
             <span>Semester <b class="req">*</b></span>
